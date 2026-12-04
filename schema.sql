@@ -21,3 +21,12 @@ CREATE TABLE IF NOT EXISTS produk (
 );
 
 CREATE INDEX IF NOT EXISTS idx_produk_warung ON produk(warung_id);
+
+-- Profil pengguna (diisi sekali setelah login pertama)
+CREATE TABLE IF NOT EXISTS profil (
+  user_id TEXT PRIMARY KEY,
+  nama TEXT NOT NULL,
+  alamat TEXT NOT NULL,
+  no_hp TEXT NOT NULL,
+  dibuat_pada TEXT NOT NULL DEFAULT (datetime('now'))
+);

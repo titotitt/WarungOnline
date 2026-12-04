@@ -134,6 +134,71 @@ function tombolGanti() {
   return b;
 }
 
+async function ambilToken() {
+  return await window.Clerk.session.getToken();
+}
+
+// Langkah 1 setelah login: profil harus lengkap dulu
+function tampilkanFormProfil() {
+  app.innerHTML = "";
+  app.append(el("h2", {}, "Lengkapi profil kamu"));
+  app.append(el("p", {}, "Data ini dipakai saat kamu memesan atau mengelola warung."));
+
+  const kartu = el("div", { class: "kartu", style: "width:100%;cursor:default" });
+
+  const nama = el("input", { placeholder: "Nama lengkap", style: "width:100%;padding:10px;border:1px solid #d9d3c5;border-radius:10px;font:inherit;margin-top:4px" });
+  nama.value = window.Clerk.user?.fullName || "";
+  const alamat = el("textarea", { rows: "3", placeholder: "Alamat lengkap", style: "width:100%;padding:10px;border:1px solid #d9d3c5;border-radius:10px;font:inherit;margin-top:4px" });
+  const hp = el("input", { placeholder: "Contoh: 081234567890", inputmode: "tel", style: "width:100%;padding:10px;border:1px solid #d9d3c5;border-radius:10px;font:inherit;margin-top:4px" });
+
+  const lNama = el("label", { style: "display:block;font-size:13px;color:#4a463e;margin-bottom:12px" }, "Nama");
+  lNama.append(nama);
+  const lAlamat = el("label", { style: "display:block;font-size:13px;color:#4a463e;margin-bottom:12px" }, "Alamat");
+  lAlamat.append(alamat);
+  const lHp = el("label", { style: "display:block;font-size:13px;color:#4a463e;margin-bottom:12px" }, "No HP");
+  lHp.append(hp);
+
+  const pesan = el("div", { style: "font-size:13px;color:#b91c1c;min-height:18px;margin-bottom:8px" });
+  const simpan = el("button", { class: "tombol" }, "Simpan dan lanjut");
+  simpan.addEventListener("click", async () => {
+    pesan.textContent = "";
+    try {
+      const token = await ambilToken();
+      const res = await fetch("/api/profil", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+        body: JSON.stringify({ nama: nama.value, alamat: alamat.value, no_hp: hp.value }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Gagal menyimpan");
+      pilihPeranAtauBeranda();
+    } catch (err) {
+      pesan.textContent = err.message;
+    }
+  });
+
+  kartu.append(lNama, lAlamat, lHp, pesan, simpan);
+  app.append(kartu);
+}
+
+// Cek profil, lalu lanjut ke pilih peran atau beranda
+async function mulai() {
+  try {
+    const token = await ambilToken();
+    const res = await fetch("/api/profil", { headers: { "Authorization": "Bearer " + token } });
+    const { profil } = await res.json();
+    if (!profil) return tampilkanFormProfil();
+    pilihPeranAtauBeranda();
+  } catch (err) {
+    app.textContent = "Gagal memuat profil: " + err.message;
+  }
+}
+
+function pilihPeranAtauBeranda() {
+  if (localStorage.getItem(KUNCI_PERAN)) tampilkanBeranda();
+  else tampilkanPilihPeran();
+}
+
 window.addEventListener("load", async () => {
   await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
 
@@ -144,7 +209,7 @@ window.addEventListener("load", async () => {
       localStorage.removeItem(KUNCI_PERAN);
       location.reload();
     }));
-    tampilkanBeranda();
+    mulai();
   } else {
     app.innerHTML = "";
     app.append(el("h2", {}, "Selamat datang"));

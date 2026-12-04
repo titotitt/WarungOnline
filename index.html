@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pesan Warung</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f6f4ef;color:#1d1b17}
+header{background:#c2410c;color:#fff;padding:18px 20px}
+header h1{margin:0;font-size:20px}
+header p{margin:4px 0 0;font-size:13px;opacity:.9}
+main{max-width:520px;margin:0 auto;padding:16px 16px 120px}
+h2{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:#7a7468;margin:20px 0 10px}
+.item{background:#fff;border-radius:14px;padding:14px;display:flex;align-items:center;gap:12px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.item .info{flex:1}
+.item .name{font-weight:600}
+.item .price{font-size:14px;color:#4a463e;margin-top:2px}
+.qty{display:flex;align-items:center;gap:8px}
+.qty button{width:36px;height:36px;border-radius:50%;border:1px solid #c2410c;background:#fff;color:#c2410c;font-size:20px;cursor:pointer}
+.qty button.plus{background:#c2410c;color:#fff}
+.qty span{min-width:20px;text-align:center;font-weight:600}
+.cart-bar{position:fixed;left:0;right:0;bottom:0;background:#1d1b17;color:#fff;padding:14px 16px}
+.cart-inner{max-width:520px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cart-total{font-size:14px;opacity:.9}
+.cart-total b{display:block;font-size:18px;opacity:1}
+.btn{background:#25d366;color:#fff;border:0;border-radius:999px;padding:14px 20px;font-weight:700;font-size:15px;cursor:pointer}
+.btn:disabled{background:#6b6b6b;cursor:not-allowed}
+.form{background:#fff;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;margin-top:20px}
+label{font-size:13px;color:#4a463e}
+input,textarea{width:100%;padding:10px 12px;border:1px solid #d9d3c5;border-radius:10px;font:inherit;margin-top:4px}
+.empty{color:#7a7468;font-size:14px;text-align:center;padding:20px 0}
+</style>
+</head>
+<body>
+
+<header>
+<h1>Warung Contoh</h1>
+<p>Pilih menu, lalu pesan lewat WhatsApp</p>
+</header>
+
+<main>
+<div id="menu"></div>
+
+<div class="form">
+<label>Nama pemesan
+<input id="nama" type="text" placeholder="Contoh: Budi" autocomplete="name">
+</label>
+<label>Catatan (opsional)
+<textarea id="catatan" rows="2" placeholder="Contoh: tidak pedas, tanpa es"></textarea>
+</label>
+</div>
+</main>
+
+<div class="cart-bar">
+<div class="cart-inner">
+<div class="cart-total">Total <b id="total">Rp 0</b></div>
+<button class="btn" id="kirim" disabled>Pesan via WhatsApp</button>
+</div>
+</div>
+
+<script>
+// ====== UBAH BAGIAN INI ======
+const NOMOR_WA = "6281234567890"; // ganti dengan nomor WhatsApp warung, format 62...
+const MENU = [
+  { id: "nasi-goreng", nama: "Nasi Goreng", harga: 15000, kategori: "Makanan" },
+  { id: "mie-goreng",  nama: "Mie Goreng",  harga: 13000, kategori: "Makanan" },
+  { id: "ayam-geprek", nama: "Ayam Geprek", harga: 18000, kategori: "Makanan" },
+  { id: "es-teh",      nama: "Es Teh",      harga: 4000,  kategori: "Minuman" },
+  { id: "es-jeruk",    nama: "Es Jeruk",    harga: 6000,  kategori: "Minuman" },
+  { id: "kopi",        nama: "Kopi",        harga: 7000,  kategori: "Minuman" },
+];
+// =============================
+
+const keranjang = {}; // { id: jumlah }
+
+const rupiah = n => "Rp " + n.toLocaleString("id-ID");
+
+function render() {
+  const menuEl = document.getElementById("menu");
+  const kategori = [...new Set(MENU.map(m => m.kategori))];
+  menuEl.innerHTML = kategori.map(k => `
+    <h2>${k}</h2>
+    ${MENU.filter(m => m.kategori === k).map(m => `
+      <div class="item">
+        <div class="info">
+          <div class="name">${m.nama}</div>
+          <div class="price">${rupiah(m.harga)}</div>
+        </div>
+        <div class="qty">
+          <button onclick="ubah('${m.id}', -1)">−</button>
+          <span>${keranjang[m.id] || 0}</span>
+          <button class="plus" onclick="ubah('${m.id}', 1)">+</button>
+        </div>
+      </div>`).join("")}
+  `).join("");
+  hitung();
+}
+
+function ubah(id, delta) {
+  keranjang[id] = Math.max(0, (keranjang[id] || 0) + delta);
+  if (keranjang[id] === 0) delete keranjang[id];
+  render();
+}
+
+function hitung() {
+  let total = 0, jumlah = 0;
+  for (const [id, q] of Object.entries(keranjang)) {
+    const m = MENU.find(x => x.id === id);
+    total += m.harga * q;
+    jumlah += q;
+  }
+  document.getElementById("total").textContent = rupiah(total);
+  document.getElementById("kirim").disabled = jumlah === 0;
+  return { total, jumlah };
+}
+
+document.getElementById("kirim").addEventListener("click", () => {
+  const { total } = hitung();
+  const nama = document.getElementById("nama").value.trim();
+  const catatan = document.getElementById("catatan").value.trim();
+
+  const baris = Object.entries(keranjang).map(([id, q]) => {
+    const m = MENU.find(x => x.id === id);
+    return `- ${m.nama} x${q} = ${rupiah(m.harga * q)}`;
+  });
+
+  let pesan = "Halo, saya mau pesan:\n" + baris.join("\n");
+  pesan += `\n\nTotal: ${rupiah(total)}`;
+  if (nama) pesan += `\nNama: ${nama}`;
+  if (catatan) pesan += `\nCatatan: ${catatan}`;
+
+  window.open(`https://wa.me/${NOMOR_WA}?text=${encodeURIComponent(pesan)}`, "_blank");
+});
+
+render();
+</script>
+
+</body>
+</html>

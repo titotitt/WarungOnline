@@ -3,137 +3,155 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pesan Warung</title>
+<title>WarungOnline</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f6f4ef;color:#1d1b17}
-header{background:#c2410c;color:#fff;padding:18px 20px}
+header{background:#c2410c;color:#fff;padding:18px 20px;display:flex;justify-content:space-between;align-items:center}
 header h1{margin:0;font-size:20px}
-header p{margin:4px 0 0;font-size:13px;opacity:.9}
-main{max-width:520px;margin:0 auto;padding:16px 16px 120px}
-h2{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:#7a7468;margin:20px 0 10px}
-.item{background:#fff;border-radius:14px;padding:14px;display:flex;align-items:center;gap:12px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
-.item .info{flex:1}
-.item .name{font-weight:600}
-.item .price{font-size:14px;color:#4a463e;margin-top:2px}
-.qty{display:flex;align-items:center;gap:8px}
-.qty button{width:36px;height:36px;border-radius:50%;border:1px solid #c2410c;background:#fff;color:#c2410c;font-size:20px;cursor:pointer}
-.qty button.plus{background:#c2410c;color:#fff}
-.qty span{min-width:20px;text-align:center;font-weight:600}
-.cart-bar{position:fixed;left:0;right:0;bottom:0;background:#1d1b17;color:#fff;padding:14px 16px}
-.cart-inner{max-width:520px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.cart-total{font-size:14px;opacity:.9}
-.cart-total b{display:block;font-size:18px;opacity:1}
-.btn{background:#25d366;color:#fff;border:0;border-radius:999px;padding:14px 20px;font-weight:700;font-size:15px;cursor:pointer}
-.btn:disabled{background:#6b6b6b;cursor:not-allowed}
-.form{background:#fff;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;margin-top:20px}
-label{font-size:13px;color:#4a463e}
-input,textarea{width:100%;padding:10px 12px;border:1px solid #d9d3c5;border-radius:10px;font:inherit;margin-top:4px}
-.empty{color:#7a7468;font-size:14px;text-align:center;padding:20px 0}
+header button{background:#fff;color:#c2410c;border:0;border-radius:999px;padding:8px 14px;font-weight:600;cursor:pointer}
+main{max-width:520px;margin:0 auto;padding:24px 16px 60px}
+h2{font-size:18px;margin:0 0 6px}
+p{color:#4a463e;margin:0 0 16px}
+.pilih{display:flex;flex-direction:column;gap:12px}
+.kartu{background:#fff;border-radius:14px;padding:18px;text-decoration:none;color:inherit;box-shadow:0 1px 2px rgba(0,0,0,.05);display:block;border:1px solid transparent}
+.kartu:hover{border-color:#c2410c}
+.kartu b{display:block;font-size:16px;margin-bottom:4px}
+.kartu span{font-size:13px;color:#7a7468}
+.tombol{background:#c2410c;color:#fff;border:0;border-radius:10px;padding:12px 16px;font-weight:600;cursor:pointer;font-size:15px}
+.sub{font-size:13px;color:#7a7468;margin-top:20px}
+.sub button{background:none;border:0;color:#c2410c;text-decoration:underline;cursor:pointer;font:inherit;padding:0}
+#app{display:flex;flex-direction:column;align-items:center}
+.kosong{color:#7a7468;text-align:center;padding:24px 0}
 </style>
 </head>
 <body>
 
 <header>
-<h1>Warung Contoh</h1>
-<p>Pilih menu, lalu pesan lewat WhatsApp</p>
+<h1>WarungOnline</h1>
+<button id="keluar" style="display:none">Keluar</button>
 </header>
 
 <main>
-<div id="menu"></div>
-
-<div class="form">
-<label>Nama pemesan
-<input id="nama" type="text" placeholder="Contoh: Budi" autocomplete="name">
-</label>
-<label>Catatan (opsional)
-<textarea id="catatan" rows="2" placeholder="Contoh: tidak pedas, tanpa es"></textarea>
-</label>
-</div>
+<div id="app">Memuat...</div>
 </main>
 
-<div class="cart-bar">
-<div class="cart-inner">
-<div class="cart-total">Total <b id="total">Rp 0</b></div>
-<button class="btn" id="kirim" disabled>Pesan via WhatsApp</button>
-</div>
-</div>
-
+<script src="https://cdn.jsdelivr.net/npm/@clerk/ui@1.47.2/dist/ui.browser.js" crossorigin="anonymous"></script>
+<script async crossorigin="anonymous" data-clerk-publishable-key="pk_test_b3V0Z29pbmctc3VuZmlzaC04Mzk5LmNsZXJrLmFjY291bnRzLmRldiQ" src="https://outgoing-sunfish-8399.clerk.accounts.dev/npm/@clerk/clerk-js@6.50.1/dist/clerk.browser.js" type="text/javascript"></script>
 <script>
-// ====== UBAH BAGIAN INI ======
-const NOMOR_WA = "6281234567890"; // ganti dengan nomor WhatsApp warung, format 62...
-const MENU = [
-  { id: "nasi-goreng", nama: "Nasi Goreng", harga: 15000, kategori: "Makanan" },
-  { id: "mie-goreng",  nama: "Mie Goreng",  harga: 13000, kategori: "Makanan" },
-  { id: "ayam-geprek", nama: "Ayam Geprek", harga: 18000, kategori: "Makanan" },
-  { id: "es-teh",      nama: "Es Teh",      harga: 4000,  kategori: "Minuman" },
-  { id: "es-jeruk",    nama: "Es Jeruk",    harga: 6000,  kategori: "Minuman" },
-  { id: "kopi",        nama: "Kopi",        harga: 7000,  kategori: "Minuman" },
-];
-// =============================
+const app = document.getElementById("app");
+const KUNCI_PERAN = "warungonline_peran";
 
-const keranjang = {}; // { id: jumlah }
-
-const rupiah = n => "Rp " + n.toLocaleString("id-ID");
-
-function render() {
-  const menuEl = document.getElementById("menu");
-  const kategori = [...new Set(MENU.map(m => m.kategori))];
-  menuEl.innerHTML = kategori.map(k => `
-    <h2>${k}</h2>
-    ${MENU.filter(m => m.kategori === k).map(m => `
-      <div class="item">
-        <div class="info">
-          <div class="name">${m.nama}</div>
-          <div class="price">${rupiah(m.harga)}</div>
-        </div>
-        <div class="qty">
-          <button onclick="ubah('${m.id}', -1)">−</button>
-          <span>${keranjang[m.id] || 0}</span>
-          <button class="plus" onclick="ubah('${m.id}', 1)">+</button>
-        </div>
-      </div>`).join("")}
-  `).join("");
-  hitung();
+function el(tag, attrs = {}, teks) {
+  const e = document.createElement(tag);
+  Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v));
+  if (teks !== undefined) e.textContent = teks;
+  return e;
 }
 
-function ubah(id, delta) {
-  keranjang[id] = Math.max(0, (keranjang[id] || 0) + delta);
-  if (keranjang[id] === 0) delete keranjang[id];
-  render();
+function gantiPeran() {
+  localStorage.removeItem(KUNCI_PERAN);
+  tampilkanPilihPeran();
 }
 
-function hitung() {
-  let total = 0, jumlah = 0;
-  for (const [id, q] of Object.entries(keranjang)) {
-    const m = MENU.find(x => x.id === id);
-    total += m.harga * q;
-    jumlah += q;
-  }
-  document.getElementById("total").textContent = rupiah(total);
-  document.getElementById("kirim").disabled = jumlah === 0;
-  return { total, jumlah };
-}
+// Langkah 2: pilih peran setelah login
+function tampilkanPilihPeran() {
+  app.innerHTML = "";
+  app.append(el("h2", {}, "Kamu mau masuk sebagai apa?"));
+  app.append(el("p", {}, "Pilih peran supaya halamannya sesuai."));
 
-document.getElementById("kirim").addEventListener("click", () => {
-  const { total } = hitung();
-  const nama = document.getElementById("nama").value.trim();
-  const catatan = document.getElementById("catatan").value.trim();
+  const pilih = el("div", { class: "pilih", style: "width:100%" });
 
-  const baris = Object.entries(keranjang).map(([id, q]) => {
-    const m = MENU.find(x => x.id === id);
-    return `- ${m.nama} x${q} = ${rupiah(m.harga * q)}`;
+  const pemilik = el("button", { class: "kartu", style: "text-align:left;cursor:pointer;background:#fff;border:0;font:inherit" });
+  pemilik.append(el("b", {}, "Saya pemilik warung"), el("span", {}, "Kelola menu dan etalase warung kamu"));
+  pemilik.addEventListener("click", () => {
+    localStorage.setItem(KUNCI_PERAN, "owner");
+    tampilkanBeranda();
   });
 
-  let pesan = "Halo, saya mau pesan:\n" + baris.join("\n");
-  pesan += `\n\nTotal: ${rupiah(total)}`;
-  if (nama) pesan += `\nNama: ${nama}`;
-  if (catatan) pesan += `\nCatatan: ${catatan}`;
+  const pelanggan = el("button", { class: "kartu", style: "text-align:left;cursor:pointer;background:#fff;border:0;font:inherit" });
+  pelanggan.append(el("b", {}, "Saya pelanggan"), el("span", {}, "Lihat warung yang tersedia dan pesan"));
+  pelanggan.addEventListener("click", () => {
+    localStorage.setItem(KUNCI_PERAN, "customer");
+    tampilkanBeranda();
+  });
 
-  window.open(`https://wa.me/${NOMOR_WA}?text=${encodeURIComponent(pesan)}`, "_blank");
+  pilih.append(pemilik, pelanggan);
+  app.append(pilih);
+}
+
+// Beranda sesuai peran
+async function tampilkanBeranda() {
+  const peran = localStorage.getItem(KUNCI_PERAN);
+  if (!peran) return tampilkanPilihPeran();
+
+  app.innerHTML = "";
+
+  if (peran === "owner") {
+    app.append(el("h2", {}, "Halo, pemilik warung"));
+    app.append(el("p", {}, "Kelola warung, menu, dan stok kamu."));
+    const buka = el("a", { class: "tombol", href: "/owner.html", style: "text-decoration:none" }, "Buka dashboard warung");
+    app.append(buka);
+    app.append(el("div", { class: "sub" }, "Bukan pemilik? "));
+    app.lastChild.append(tombolGanti());
+    return;
+  }
+
+  // Pelanggan: daftar warung
+  app.append(el("h2", {}, "Warung tersedia"));
+  app.append(el("p", {}, "Pilih warung untuk melihat menu dan pesan."));
+
+  const daftar = el("div", { class: "pilih", style: "width:100%" });
+  app.append(daftar);
+  daftar.append(el("div", { class: "kosong" }, "Memuat..."));
+
+  try {
+    const res = await fetch("/api/daftar");
+    const { warung } = await res.json();
+    daftar.innerHTML = "";
+
+    if (!warung.length) {
+      daftar.append(el("div", { class: "kosong" }, "Belum ada warung yang tersedia."));
+    }
+
+    warung.forEach(w => {
+      const a = el("a", { class: "kartu", href: "/warung.html?slug=" + encodeURIComponent(w.slug) });
+      a.append(el("b", {}, w.nama), el("span", {}, w.jumlah_menu + " menu tersedia"));
+      daftar.append(a);
+    });
+  } catch (err) {
+    daftar.innerHTML = "";
+    daftar.append(el("div", { class: "kosong" }, "Gagal memuat daftar warung."));
+  }
+
+  app.append(el("div", { class: "sub" }, "Bukan pelanggan? "));
+  app.lastChild.append(tombolGanti());
+}
+
+function tombolGanti() {
+  const b = el("button", {}, "Ganti peran");
+  b.addEventListener("click", gantiPeran);
+  return b;
+}
+
+window.addEventListener("load", async () => {
+  await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
+
+  if (window.Clerk.user) {
+    const keluar = document.getElementById("keluar");
+    keluar.style.display = "inline-block";
+    keluar.addEventListener("click", () => window.Clerk.signOut().then(() => {
+      localStorage.removeItem(KUNCI_PERAN);
+      location.reload();
+    }));
+    tampilkanBeranda();
+  } else {
+    app.innerHTML = "";
+    app.append(el("h2", {}, "Selamat datang"));
+    app.append(el("p", {}, "Masuk dengan akun Gmail kamu."));
+    window.Clerk.mountSignIn(app);
+  }
 });
-
-render();
 </script>
 
 </body>

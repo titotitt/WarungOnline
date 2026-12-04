@@ -1,0 +1,23 @@
+-- Jalankan sekali di Cloudflare D1 (Console): tempel isi file ini, lalu Execute.
+
+CREATE TABLE IF NOT EXISTS warung (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner_id TEXT NOT NULL UNIQUE,
+  nama TEXT NOT NULL,
+  slug TEXT NOT NULL UNIQUE,
+  nomor_wa TEXT,
+  dibuat_pada TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS produk (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  warung_id INTEGER NOT NULL REFERENCES warung(id) ON DELETE CASCADE,
+  nama TEXT NOT NULL,
+  harga INTEGER NOT NULL,
+  kategori TEXT NOT NULL DEFAULT 'Lainnya',
+  stok INTEGER NOT NULL DEFAULT 0,
+  foto_url TEXT,
+  dibuat_pada TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_produk_warung ON produk(warung_id);

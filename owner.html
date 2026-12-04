@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard Pemilik - WarungOnline</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f6f4ef;color:#1d1b17}
+header{background:#c2410c;color:#fff;padding:16px 20px;display:flex;justify-content:space-between;align-items:center}
+header h1{margin:0;font-size:18px}
+main{max-width:720px;margin:0 auto;padding:20px 16px 60px}
+.card{background:#fff;border-radius:14px;padding:18px;margin-bottom:16px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+h2{margin:0 0 12px;font-size:16px}
+label{display:block;font-size:13px;color:#4a463e;margin-bottom:10px}
+input,select{width:100%;padding:10px 12px;border:1px solid #d9d3c5;border-radius:10px;font:inherit;margin-top:4px}
+.row{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+button{background:#c2410c;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:600;cursor:pointer}
+button.ghost{background:#fff;color:#c2410c;border:1px solid #c2410c}
+button.hapus{background:#fff;color:#b91c1c;border:1px solid #b91c1c}
+.item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #eee}
+.item:last-child{border-bottom:0}
+.item .sub{font-size:13px;color:#7a7468}
+.item .aksi{display:flex;gap:8px;align-items:center}
+.item input{width:70px;margin:0}
+.pesan{font-size:13px;color:#b91c1c;margin-top:8px;min-height:18px}
+.tautan{font-size:14px;word-break:break-all}
+</style>
+</head>
+<body>
+
+<header>
+<h1>Dashboard Pemilik</h1>
+<button class="ghost" id="keluar" style="display:none;background:#fff;color:#c2410c">Keluar</button>
+</header>
+
+<main>
+<div id="app">Memuat...</div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@clerk/ui@1.47.2/dist/ui.browser.js" crossorigin="anonymous"></script>
+<script async crossorigin="anonymous" data-clerk-publishable-key="pk_test_b3V0Z29pbmctc3VuZmlzaC04Mzk5LmNsZXJrLmFjY291bnRzLmRldiQ" src="https://outgoing-sunfish-8399.clerk.accounts.dev/npm/@clerk/clerk-js@6.50.1/dist/clerk.browser.js" type="text/javascript"></script>
+<script>
+const app = document.getElementById("app");
+const rupiah = n => "Rp " + Number(n).toLocaleString("id-ID");
+
+async function api(path, opsi = {}) {
+  const token = await window.Clerk.session.getToken();
+  const res = await fetch(path, {
+    ...opsi,
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token, ...(opsi.headers || {}) },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Terjadi kesalahan");
+  return data;
+}
+
+function el(tag, attrs = {}, teks) {
+  const e = document.createElement(tag);
+  Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v));
+  if (teks !== undefined) e.textContent = teks;
+  return e;
+}
+
+function tampilkanForm(sudahAda) {
+  app.innerHTML = "";
+  const kartu = el("div", { class: "card" });
+  kartu.append(el("h2", {}, "Buat warung kamu"));
+  const nama = el("input", { id: "nama", placeholder: "Contoh: Warung Budi" });
+  const wa = el("input", { id: "wa", placeholder: "628xxxxxxxxxx", inputmode: "numeric" });
+  const lblNama = el("label", {}, "Nama warung"); lblNama.append(nama);
+  const lblWa = el("label", {}, "Nomor WhatsApp (format 62...)"); lblWa.append(wa);
+  const pesan = el("div", { class: "pesan", id: "pesan" });
+  const tombol = el("button", {}, "Simpan");
+  tombol.addEventListener("click", async () => {
+    pesan.textContent = "";
+    try {
+      await api("/api/warung", { method: "POST", body: JSON.stringify({ nama: nama.value, nomor_wa: wa.value }) });
+      await muat();
+    } catch (err) { pesan.textContent = err.message; }
+  });
+  kartu.append(lblNama, lblWa, tombol, pesan);
+  app.append(kartu);
+}
+
+async function tampilkanDashboard(warung) {
+  app.innerHTML = "";
+
+  const info = el("div", { class: "card" });
+  info.append(el("h2", {}, warung.nama));
+  const link = "/warung.html?slug=" + encodeURIComponent(warung.slug);
+  info.append(el("div", { class: "tautan" }, "Link etalase: " + location.origin + link));
+  app.append(info);
+
+  // Form tambah produk
+  const tambah = el("div", { class: "card" });
+  tambah.append(el("h2", {}, "Tambah produk"));
+  const nama = el("input", { placeholder: "Nama produk" });
+  const harga = el("input", { placeholder: "Harga (angka)", inputmode: "numeric" });
+  const kategori = el("input", { placeholder: "Kategori, contoh: Makanan" });
+  const stok = el("input", { placeholder: "Stok (angka)", inputmode: "numeric" });
+  const baris1 = el("div", { class: "row" }); baris1.append(el("label", {}, "Nama produk"), nama);
+  const pesan = el("div", { class: "pesan" });
+  const kolom = el("div", { class: "row3" });
+  const l1 = el("label", {}, "Harga"); l1.append(harga);
+  const l2 = el("label", {}, "Kategori"); l2.append(kategori);
+  const l3 = el("label", {}, "Stok"); l3.append(stok);
+  kolom.append(l1, l2, l3);
+  const tambahTombol = el("button", {}, "Tambah produk");
+  tambahTombol.addEventListener("click", async () => {
+    pesan.textContent = "";
+    try {
+      await api("/api/produk", { method: "POST", body: JSON.stringify({
+        nama: nama.value, harga: Number(harga.value), kategori: kategori.value, stok: Number(stok.value || 0),
+      })});
+      await muatProduk();
+      nama.value = ""; harga.value = ""; stok.value = "";
+    } catch (err) { pesan.textContent = err.message; }
+  });
+  tambah.append(baris1, kolom, tambahTombol, pesan);
+  app.append(tambah);
+
+  // Daftar produk
+  const daftar = el("div", { class: "card", id: "daftar" });
+  daftar.append(el("h2", {}, "Daftar produk"));
+  const isi = el("div", { id: "isi" });
+  daftar.append(isi);
+  app.append(daftar);
+
+  await muatProduk();
+}
+
+async function muatProduk() {
+  const isi = document.getElementById("isi");
+  isi.innerHTML = "";
+  const { produk } = await api("/api/produk");
+
+  if (!produk.length) {
+    isi.append(el("div", { class: "sub" }, "Belum ada produk."));
+    return;
+  }
+
+  produk.forEach(p => {
+    const baris = el("div", { class: "item" });
+    const info = el("div");
+    info.append(el("div", {}, p.nama));
+    info.append(el("div", { class: "sub" }, p.kategori + " · " + rupiah(p.harga)));
+
+    const aksi = el("div", { class: "aksi" });
+    const stokInput = el("input", { type: "number", min: "0", value: String(p.stok) });
+    const simpan = el("button", { class: "ghost" }, "Simpan stok");
+    simpan.addEventListener("click", async () => {
+      await api("/api/produk?id=" + p.id, { method: "PUT", body: JSON.stringify({
+        nama: p.nama, harga: p.harga, kategori: p.kategori, stok: Number(stokInput.value), foto_url: p.foto_url,
+      })});
+      await muatProduk();
+    });
+    const hapus = el("button", { class: "hapus" }, "Hapus");
+    hapus.addEventListener("click", async () => {
+      if (!confirm("Hapus " + p.nama + "?")) return;
+      await api("/api/produk?id=" + p.id, { method: "DELETE" });
+      await muatProduk();
+    });
+    aksi.append(el("span", { class: "sub" }, "Stok"), stokInput, simpan, hapus);
+
+    baris.append(info, aksi);
+    isi.append(baris);
+  });
+}
+
+async function muat() {
+  try {
+    const { warung } = await api("/api/warung");
+    if (warung) tampilkanDashboard(warung);
+    else tampilkanForm();
+  } catch (err) {
+    app.textContent = "Gagal memuat: " + err.message;
+  }
+}
+
+window.addEventListener("load", async () => {
+  await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
+
+  if (window.Clerk.user) {
+    document.getElementById("keluar").style.display = "inline-block";
+    document.getElementById("keluar").addEventListener("click", () => window.Clerk.signOut().then(() => location.reload()));
+    muat();
+  } else {
+    app.innerHTML = "";
+    window.Clerk.mountSignIn(app);
+  }
+});
+</script>
+
+</body>
+</html>

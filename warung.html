@@ -4,46 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pesan Warung - WarungOnline</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f6f4ef;color:#1d1b17}
-header{background:#c2410c;color:#fff;padding:18px 20px}
-header h1{margin:0;font-size:20px}
-header p{margin:4px 0 0;font-size:13px;opacity:.9}
-main{max-width:520px;margin:0 auto;padding:16px 16px 120px}
-h2{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:#7a7468;margin:20px 0 10px}
-.item{background:#fff;border-radius:14px;padding:14px;display:flex;align-items:center;gap:12px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
-.item .info{flex:1}
-.item .name{font-weight:600}
-.item .price{font-size:14px;color:#4a463e;margin-top:2px}
-.item .stok{font-size:12px;color:#7a7468}
-.qty{display:flex;align-items:center;gap:8px}
-.qty button{width:36px;height:36px;border-radius:50%;border:1px solid #c2410c;background:#fff;color:#c2410c;font-size:20px;cursor:pointer}
-.qty button.plus{background:#c2410c;color:#fff}
-.qty span{min-width:20px;text-align:center;font-weight:600}
-.cart-bar{position:fixed;left:0;right:0;bottom:0;background:#1d1b17;color:#fff;padding:14px 16px}
-.cart-inner{max-width:520px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.cart-total{font-size:14px;opacity:.9}
-.cart-total b{display:block;font-size:18px;opacity:1}
-.btn{background:#25d366;color:#fff;border:0;border-radius:999px;padding:14px 20px;font-weight:700;font-size:15px;cursor:pointer}
-.btn:disabled{background:#6b6b6b;cursor:not-allowed}
-.form{background:#fff;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;margin-top:20px}
-label{font-size:13px;color:#4a463e}
-input,textarea{width:100%;padding:10px 12px;border:1px solid #d9d3c5;border-radius:10px;font:inherit;margin-top:4px}
-.kosong{color:#7a7468;font-size:14px;text-align:center;padding:30px 0}
-</style>
+<link rel="stylesheet" href="/theme.css">
 </head>
 <body>
 
-<header>
-<h1 id="judul">Memuat warung...</h1>
-<p>Pilih menu, lalu pesan lewat WhatsApp</p>
+<header class="topbar">
+<div>
+<div class="brand" id="judul">Memuat warung...</div>
+<div class="muted small">Pilih menu, lalu pesan lewat WhatsApp</div>
+</div>
+<a class="btn btn-ghost btn-sm" href="/">Beranda</a>
 </header>
 
-<main>
+<main class="wrap" style="padding-bottom:140px">
 <div id="menu"></div>
 
-<div class="form">
+<div class="card" style="margin-top:20px">
 <label>Nama pemesan
 <input id="nama" type="text" placeholder="Contoh: Budi" autocomplete="name">
 </label>
@@ -53,10 +29,10 @@ input,textarea{width:100%;padding:10px 12px;border:1px solid #d9d3c5;border-radi
 </div>
 </main>
 
-<div class="cart-bar">
-<div class="cart-inner">
-<div class="cart-total">Total <b id="total">Rp 0</b></div>
-<button class="btn" id="kirim" disabled>Pesan via WhatsApp</button>
+<div class="bar-bawah">
+<div class="bar-inner">
+<div class="total"><small>Total</small><b id="total">Rp 0</b></div>
+<button class="btn btn-primary" id="kirim" disabled>Pesan via WhatsApp</button>
 </div>
 </div>
 
@@ -70,13 +46,6 @@ let produk = [];
 let nomorWa = "";
 let namaWarung = "";
 
-function muatDataWarung() {
-  return fetch("/api/etalase/" + encodeURIComponent(slug)).then(r => {
-    if (!r.ok) throw new Error("Warung tidak ditemukan");
-    return r.json();
-  });
-}
-
 function render() {
   const menuEl = document.getElementById("menu");
   menuEl.innerHTML = "";
@@ -89,26 +58,27 @@ function render() {
 
   const kategori = [...new Set(produk.map(p => p.kategori))];
   kategori.forEach(k => {
-    const judul = document.createElement("h2");
+    const judul = document.createElement("div");
+    judul.className = "kat";
     judul.textContent = k;
     menuEl.append(judul);
 
     produk.filter(p => p.kategori === k).forEach(p => {
       const kartu = document.createElement("div");
-      kartu.className = "item";
+      kartu.className = "card item";
       kartu.innerHTML = `
         <div class="info">
-          <div class="name"></div>
-          <div class="price"></div>
-          <div class="stok"></div>
+          <b></b>
+          <small class="harga"></small>
+          <small class="stok"></small>
         </div>
         <div class="qty">
           <button data-id="${p.id}" data-d="-1">−</button>
           <span>${keranjang[p.id] || 0}</span>
           <button class="plus" data-id="${p.id}" data-d="1">+</button>
         </div>`;
-      kartu.querySelector(".name").textContent = p.nama;
-      kartu.querySelector(".price").textContent = rupiah(p.harga);
+      kartu.querySelector("b").textContent = p.nama;
+      kartu.querySelector(".harga").textContent = rupiah(p.harga);
       kartu.querySelector(".stok").textContent = "Sisa " + p.stok;
       menuEl.append(kartu);
     });
@@ -159,20 +129,23 @@ document.getElementById("kirim").addEventListener("click", () => {
 });
 
 (async () => {
+  const judul = document.getElementById("judul");
   if (!slug) {
-    document.getElementById("judul").textContent = "Warung tidak ditemukan";
+    judul.textContent = "Warung tidak ditemukan";
     return;
   }
   try {
-    const data = await muatDataWarung();
+    const res = await fetch("/api/etalase/" + encodeURIComponent(slug));
+    if (!res.ok) throw new Error("Warung tidak ditemukan");
+    const data = await res.json();
     namaWarung = data.warung.nama;
     nomorWa = data.warung.nomor_wa || "";
     produk = data.produk;
-    document.getElementById("judul").textContent = namaWarung;
+    judul.textContent = namaWarung;
     document.title = namaWarung + " - WarungOnline";
     render();
   } catch (err) {
-    document.getElementById("judul").textContent = err.message;
+    judul.textContent = err.message;
   }
 })();
 </script>

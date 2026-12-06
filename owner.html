@@ -4,38 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dashboard Pemilik - WarungOnline</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f6f4ef;color:#1d1b17}
-header{background:#c2410c;color:#fff;padding:16px 20px;display:flex;justify-content:space-between;align-items:center}
-header h1{margin:0;font-size:18px}
-main{max-width:720px;margin:0 auto;padding:20px 16px 60px}
-.card{background:#fff;border-radius:14px;padding:18px;margin-bottom:16px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
-h2{margin:0 0 12px;font-size:16px}
-label{display:block;font-size:13px;color:#4a463e;margin-bottom:10px}
-input,select{width:100%;padding:10px 12px;border:1px solid #d9d3c5;border-radius:10px;font:inherit;margin-top:4px}
-.row{display:grid;grid-template-columns:2fr 1fr;gap:10px}
-.row3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
-button{background:#c2410c;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:600;cursor:pointer}
-button.ghost{background:#fff;color:#c2410c;border:1px solid #c2410c}
-button.hapus{background:#fff;color:#b91c1c;border:1px solid #b91c1c}
-.item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #eee}
-.item:last-child{border-bottom:0}
-.item .sub{font-size:13px;color:#7a7468}
-.item .aksi{display:flex;gap:8px;align-items:center}
-.item input{width:70px;margin:0}
-.pesan{font-size:13px;color:#b91c1c;margin-top:8px;min-height:18px}
-.tautan{font-size:14px;word-break:break-all}
-</style>
+<link rel="stylesheet" href="/theme.css">
 </head>
 <body>
 
-<header>
-<h1>Dashboard Pemilik</h1>
-<button class="ghost" id="keluar" style="display:none;background:#fff;color:#c2410c">Keluar</button>
+<header class="topbar">
+<div class="brand">Warung<span>Online</span> <span class="muted small">· Pemilik</span></div>
+<div class="aksi">
+<a class="btn btn-ghost btn-sm" href="/">Beranda</a>
+<button class="btn btn-ghost btn-sm" id="keluar">Keluar</button>
+</div>
 </header>
 
-<main>
+<main class="wrap">
 <div id="app">Memuat...</div>
 </main>
 
@@ -63,16 +44,22 @@ function el(tag, attrs = {}, teks) {
   return e;
 }
 
-function tampilkanForm(sudahAda) {
+function labelBungkus(teks, input, kelas = "") {
+  const l = el("label", kelas ? { class: kelas } : {}, teks);
+  l.append(input);
+  return l;
+}
+
+function tampilkanForm() {
   app.innerHTML = "";
+  app.append(el("h1", {}, "Buat warung kamu"));
+  app.append(el("p", {}, "Isi nama warung dan nomor WhatsApp untuk menerima pesanan."));
+
   const kartu = el("div", { class: "card" });
-  kartu.append(el("h2", {}, "Buat warung kamu"));
-  const nama = el("input", { id: "nama", placeholder: "Contoh: Warung Budi" });
-  const wa = el("input", { id: "wa", placeholder: "628xxxxxxxxxx", inputmode: "numeric" });
-  const lblNama = el("label", {}, "Nama warung"); lblNama.append(nama);
-  const lblWa = el("label", {}, "Nomor WhatsApp (format 62...)"); lblWa.append(wa);
-  const pesan = el("div", { class: "pesan", id: "pesan" });
-  const tombol = el("button", {}, "Simpan");
+  const nama = el("input", { placeholder: "Contoh: Warung Budi", type: "text" });
+  const wa = el("input", { placeholder: "628xxxxxxxxxx", inputmode: "numeric" });
+  const pesan = el("div", { class: "msg" });
+  const tombol = el("button", { class: "btn btn-primary btn-block", type: "button" }, "Simpan warung");
   tombol.addEventListener("click", async () => {
     pesan.textContent = "";
     try {
@@ -80,55 +67,61 @@ function tampilkanForm(sudahAda) {
       await muat();
     } catch (err) { pesan.textContent = err.message; }
   });
-  kartu.append(lblNama, lblWa, tombol, pesan);
+  kartu.append(labelBungkus("Nama warung", nama), labelBungkus("Nomor WhatsApp", wa), pesan, tombol);
   app.append(kartu);
 }
 
-async function tampilkanDashboard(warung) {
+function tampilkanDashboard(warung) {
   app.innerHTML = "";
 
   const info = el("div", { class: "card" });
-  info.append(el("h2", {}, warung.nama));
-  const link = "/warung.html?slug=" + encodeURIComponent(warung.slug);
-  info.append(el("div", { class: "tautan" }, "Link etalase: " + location.origin + link));
+  info.append(el("span", { class: "pill" }, "Warung aktif"));
+  info.append(el("h2", { style: "margin-top:12px" }, warung.nama));
+  info.append(el("div", { class: "link-warung" }, location.origin + "/warung.html?slug=" + warung.slug));
   app.append(info);
 
   // Form tambah produk
   const tambah = el("div", { class: "card" });
   tambah.append(el("h2", {}, "Tambah produk"));
-  const nama = el("input", { placeholder: "Nama produk" });
-  const harga = el("input", { placeholder: "Harga (angka)", inputmode: "numeric" });
-  const kategori = el("input", { placeholder: "Kategori, contoh: Makanan" });
-  const stok = el("input", { placeholder: "Stok (angka)", inputmode: "numeric" });
-  const baris1 = el("div", { class: "row" }); baris1.append(el("label", {}, "Nama produk"), nama);
-  const pesan = el("div", { class: "pesan" });
-  const kolom = el("div", { class: "row3" });
-  const l1 = el("label", {}, "Harga"); l1.append(harga);
-  const l2 = el("label", {}, "Kategori"); l2.append(kategori);
-  const l3 = el("label", {}, "Stok"); l3.append(stok);
-  kolom.append(l1, l2, l3);
-  const tambahTombol = el("button", {}, "Tambah produk");
-  tambahTombol.addEventListener("click", async () => {
+  const nama = el("input", { placeholder: "Contoh: Kacang goreng", type: "text" });
+  const harga = el("input", { placeholder: "Contoh: 5000", inputmode: "numeric" });
+  const kategori = el("input", { placeholder: "Contoh: Makanan", type: "text" });
+  const stok = el("input", { placeholder: "Contoh: 10", inputmode: "numeric" });
+  const pesan = el("div", { class: "msg" });
+
+  const grid = el("div", { class: "grid-form" });
+  grid.append(
+    labelBungkus("Nama produk", nama, "full"),
+    labelBungkus("Harga", harga),
+    labelBungkus("Kategori", kategori),
+    labelBungkus("Stok", stok)
+  );
+
+  const tombol = el("button", { class: "btn btn-primary btn-block", type: "button" }, "Tambah produk");
+  tombol.addEventListener("click", async () => {
     pesan.textContent = "";
     try {
       await api("/api/produk", { method: "POST", body: JSON.stringify({
-        nama: nama.value, harga: Number(harga.value), kategori: kategori.value, stok: Number(stok.value || 0),
+        nama: nama.value,
+        harga: Number(harga.value),
+        kategori: kategori.value,
+        stok: Number(stok.value || 0),
       })});
-      await muatProduk();
       nama.value = ""; harga.value = ""; stok.value = "";
+      await muatProduk();
     } catch (err) { pesan.textContent = err.message; }
   });
-  tambah.append(baris1, kolom, tambahTombol, pesan);
+
+  tambah.append(grid, pesan, tombol);
   app.append(tambah);
 
   // Daftar produk
-  const daftar = el("div", { class: "card", id: "daftar" });
+  const daftar = el("div", { class: "card" });
   daftar.append(el("h2", {}, "Daftar produk"));
-  const isi = el("div", { id: "isi" });
-  daftar.append(isi);
+  daftar.append(el("div", { id: "isi" }));
   app.append(daftar);
 
-  await muatProduk();
+  muatProduk();
 }
 
 async function muatProduk() {
@@ -137,33 +130,40 @@ async function muatProduk() {
   const { produk } = await api("/api/produk");
 
   if (!produk.length) {
-    isi.append(el("div", { class: "sub" }, "Belum ada produk."));
+    isi.append(el("div", { class: "kosong" }, "Belum ada produk."));
     return;
   }
 
   produk.forEach(p => {
-    const baris = el("div", { class: "item" });
+    const baris = el("div", { class: "row-produk" });
+
     const info = el("div");
-    info.append(el("div", {}, p.nama));
-    info.append(el("div", { class: "sub" }, p.kategori + " · " + rupiah(p.harga)));
+    info.append(el("div", { class: "nama-produk" }, p.nama));
+    info.append(el("small", { class: "muted" }, p.kategori + " · " + rupiah(p.harga)));
 
     const aksi = el("div", { class: "aksi" });
-    const stokInput = el("input", { type: "number", min: "0", value: String(p.stok) });
-    const simpan = el("button", { class: "ghost" }, "Simpan stok");
+    const stokInput = el("input", { type: "number", min: "0", value: String(p.stok), class: "input-stok" });
+
+    const simpan = el("button", { class: "btn btn-ghost btn-sm", type: "button" }, "Simpan stok");
     simpan.addEventListener("click", async () => {
-      await api("/api/produk?id=" + p.id, { method: "PUT", body: JSON.stringify({
-        nama: p.nama, harga: p.harga, kategori: p.kategori, stok: Number(stokInput.value), foto_url: p.foto_url,
-      })});
-      await muatProduk();
+      try {
+        await api("/api/produk?id=" + p.id, { method: "PUT", body: JSON.stringify({
+          nama: p.nama, harga: p.harga, kategori: p.kategori, stok: Number(stokInput.value), foto_url: p.foto_url,
+        })});
+        await muatProduk();
+      } catch (err) { alert(err.message); }
     });
-    const hapus = el("button", { class: "hapus" }, "Hapus");
+
+    const hapus = el("button", { class: "btn btn-danger btn-sm", type: "button" }, "Hapus");
     hapus.addEventListener("click", async () => {
       if (!confirm("Hapus " + p.nama + "?")) return;
-      await api("/api/produk?id=" + p.id, { method: "DELETE" });
-      await muatProduk();
+      try {
+        await api("/api/produk?id=" + p.id, { method: "DELETE" });
+        await muatProduk();
+      } catch (err) { alert(err.message); }
     });
-    aksi.append(el("span", { class: "sub" }, "Stok"), stokInput, simpan, hapus);
 
+    aksi.append(el("span", { class: "muted small" }, "Stok"), stokInput, simpan, hapus);
     baris.append(info, aksi);
     isi.append(baris);
   });
@@ -182,14 +182,16 @@ async function muat() {
 window.addEventListener("load", async () => {
   await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
 
-  if (window.Clerk.user) {
-    document.getElementById("keluar").style.display = "inline-block";
-    document.getElementById("keluar").addEventListener("click", () => window.Clerk.signOut().then(() => location.reload()));
-    muat();
-  } else {
-    app.innerHTML = "";
-    window.Clerk.mountSignIn(app);
+  // Halaman ini hanya untuk yang sudah login, kalau belum kembali ke beranda untuk login
+  if (!window.Clerk.user) {
+    location.replace("/");
+    return;
   }
+
+  document.getElementById("keluar").addEventListener("click", () =>
+    window.Clerk.signOut().then(() => location.replace("/"))
+  );
+  muat();
 });
 </script>
 

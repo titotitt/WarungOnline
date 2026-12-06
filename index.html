@@ -4,50 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WarungOnline</title>
+<link rel="stylesheet" href="/theme.css">
 <style>
-*{box-sizing:border-box}
-body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f6f4ef;color:#1d1b17}
-header{background:#c2410c;color:#fff;padding:18px 20px;display:flex;justify-content:space-between;align-items:center}
-header h1{margin:0;font-size:20px}
-header button{background:#fff;color:#c2410c;border:0;border-radius:999px;padding:8px 14px;font-weight:600;cursor:pointer}
-main{max-width:520px;margin:0 auto;padding:24px 16px 60px}
-h2{font-size:18px;margin:0 0 6px}
-p{color:#4a463e;margin:0 0 16px}
-.pilih{display:flex;flex-direction:column;gap:12px}
-.kartu{background:#fff;border-radius:14px;padding:18px;text-decoration:none;color:inherit;box-shadow:0 1px 2px rgba(0,0,0,.05);display:block;border:1px solid transparent}
-.kartu:hover{border-color:#c2410c}
-.kartu b{display:block;font-size:16px;margin-bottom:4px}
-.kartu span{font-size:13px;color:#7a7468}
-.tombol{background:#c2410c;color:#fff;border:0;border-radius:10px;padding:12px 16px;font-weight:600;cursor:pointer;font-size:15px}
-.sub{font-size:13px;color:#7a7468;margin-top:20px}
-.sub button{background:none;border:0;color:#c2410c;text-decoration:underline;cursor:pointer;font:inherit;padding:0}
-#app{display:flex;flex-direction:column;align-items:center}
-.kosong{color:#7a7468;text-align:center;padding:24px 0}
-
-/* ===== Tampilan login (gelap, neon) ===== */
-body.gelap{background:#050b16;color:#e6f9ff}
-body.gelap header{display:none}
-body.gelap main{max-width:none;padding:0}
-body.gelap #app{width:100%}
-.login-wrap{position:relative;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 16px;overflow:hidden;width:100%}
-.login-wrap::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(rgba(34,211,238,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.06) 1px,transparent 1px);background-size:44px 44px}
-.login-wrap > *{position:relative}
+body.login-page .wrap{max-width:none;padding:0}
+.login-wrap{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 16px;text-align:center}
 .brand-dark{font-weight:800;font-size:22px;letter-spacing:.02em;color:#fff;margin-bottom:18px}
-.brand-dark span{color:#22d3ee}
+.brand-dark span{color:var(--accent)}
 .judul-dark{font-size:26px;font-weight:800;text-align:center;margin:0 0 6px;color:#fff}
-.sub-dark{color:#8aa4b8;font-size:14px;text-align:center;margin:0 0 26px;line-height:1.5}
+.sub-dark{color:var(--muted);font-size:14px;text-align:center;margin:0 0 26px;line-height:1.5}
 .frame{width:100%;max-width:400px}
 .kecil-dark{color:#5f7a8f;font-size:12px;text-align:center;margin:20px 0 0}
 </style>
 </head>
-<body>
+<body class="login-page">
 
-<header>
-<h1>WarungOnline</h1>
-<button id="keluar" style="display:none">Keluar</button>
+<header class="topbar" id="topbar" hidden>
+<div class="brand">Warung<span>Online</span></div>
+<button class="btn btn-ghost btn-sm" id="keluar" hidden>Keluar</button>
 </header>
 
-<main>
+<main class="wrap">
 <div id="app">Memuat...</div>
 </main>
 
@@ -55,6 +31,7 @@ body.gelap #app{width:100%}
 <script async crossorigin="anonymous" data-clerk-publishable-key="pk_test_b3V0Z29pbmctc3VuZmlzaC04Mzk5LmNsZXJrLmFjY291bnRzLmRldiQ" src="https://outgoing-sunfish-8399.clerk.accounts.dev/npm/@clerk/clerk-js@6.50.1/dist/clerk.browser.js" type="text/javascript"></script>
 <script>
 const app = document.getElementById("app");
+const topbar = document.getElementById("topbar");
 const KUNCI_PERAN = "warungonline_peran";
 
 function el(tag, attrs = {}, teks) {
@@ -64,35 +41,45 @@ function el(tag, attrs = {}, teks) {
   return e;
 }
 
-function gantiPeran() {
-  localStorage.removeItem(KUNCI_PERAN);
-  tampilkanPilihPeran();
+function labelBungkus(teks, input) {
+  const l = el("label", {}, teks);
+  l.append(input);
+  return l;
+}
+
+function pilihanPeran(judul, sub, peran) {
+  const b = el("button", { class: "card", type: "button" });
+  b.append(el("b", {}, judul), el("small", {}, sub));
+  b.addEventListener("click", () => {
+    localStorage.setItem(KUNCI_PERAN, peran);
+    tampilkanBeranda();
+  });
+  return b;
+}
+
+function bagianGanti() {
+  const peranSekarang = localStorage.getItem(KUNCI_PERAN) === "owner" ? "pemilik" : "pelanggan";
+  const d = el("div", { class: "ganti" }, "Bukan " + peranSekarang + "? ");
+  const b = el("button", { class: "btn btn-ghost btn-sm", type: "button" }, "Ganti peran");
+  b.addEventListener("click", () => {
+    localStorage.removeItem(KUNCI_PERAN);
+    tampilkanPilihPeran();
+  });
+  d.append(b);
+  return d;
 }
 
 // Langkah 2: pilih peran setelah login
 function tampilkanPilihPeran() {
   app.innerHTML = "";
-  app.append(el("h2", {}, "Kamu mau masuk sebagai apa?"));
+  app.append(el("h1", {}, "Kamu mau masuk sebagai apa?"));
   app.append(el("p", {}, "Pilih peran supaya halamannya sesuai."));
-
-  const pilih = el("div", { class: "pilih", style: "width:100%" });
-
-  const pemilik = el("button", { class: "kartu", style: "text-align:left;cursor:pointer;background:#fff;border:0;font:inherit" });
-  pemilik.append(el("b", {}, "Saya pemilik warung"), el("span", {}, "Kelola menu dan etalase warung kamu"));
-  pemilik.addEventListener("click", () => {
-    localStorage.setItem(KUNCI_PERAN, "owner");
-    tampilkanBeranda();
-  });
-
-  const pelanggan = el("button", { class: "kartu", style: "text-align:left;cursor:pointer;background:#fff;border:0;font:inherit" });
-  pelanggan.append(el("b", {}, "Saya pelanggan"), el("span", {}, "Lihat warung yang tersedia dan pesan"));
-  pelanggan.addEventListener("click", () => {
-    localStorage.setItem(KUNCI_PERAN, "customer");
-    tampilkanBeranda();
-  });
-
-  pilih.append(pemilik, pelanggan);
-  app.append(pilih);
+  const daftar = el("div", { class: "stack" });
+  daftar.append(
+    pilihanPeran("Saya pemilik warung", "Kelola menu dan etalase warung kamu", "owner"),
+    pilihanPeran("Saya pelanggan", "Lihat warung yang tersedia dan pesan", "customer")
+  );
+  app.append(daftar);
 }
 
 // Beranda sesuai peran
@@ -103,20 +90,18 @@ async function tampilkanBeranda() {
   app.innerHTML = "";
 
   if (peran === "owner") {
-    app.append(el("h2", {}, "Halo, pemilik warung"));
+    app.append(el("h1", {}, "Halo, pemilik warung"));
     app.append(el("p", {}, "Kelola warung, menu, dan stok kamu."));
-    const buka = el("a", { class: "tombol", href: "/owner.html", style: "text-decoration:none" }, "Buka dashboard warung");
-    app.append(buka);
-    app.append(el("div", { class: "sub" }, "Bukan pemilik? "));
-    app.lastChild.append(tombolGanti());
+    app.append(el("a", { class: "btn btn-primary btn-block", href: "/owner.html" }, "Buka dashboard warung"));
+    app.append(bagianGanti());
     return;
   }
 
   // Pelanggan: daftar warung
-  app.append(el("h2", {}, "Warung tersedia"));
+  app.append(el("h1", {}, "Warung tersedia"));
   app.append(el("p", {}, "Pilih warung untuk melihat menu dan pesan."));
 
-  const daftar = el("div", { class: "pilih", style: "width:100%" });
+  const daftar = el("div", { class: "stack" });
   app.append(daftar);
   daftar.append(el("div", { class: "kosong" }, "Memuat..."));
 
@@ -130,8 +115,8 @@ async function tampilkanBeranda() {
     }
 
     warung.forEach(w => {
-      const a = el("a", { class: "kartu", href: "/warung.html?slug=" + encodeURIComponent(w.slug) });
-      a.append(el("b", {}, w.nama), el("span", {}, w.jumlah_menu + " menu tersedia"));
+      const a = el("a", { class: "card", href: "/warung.html?slug=" + encodeURIComponent(w.slug) });
+      a.append(el("b", {}, w.nama), el("small", {}, w.jumlah_menu + " menu tersedia"));
       daftar.append(a);
     });
   } catch (err) {
@@ -139,14 +124,7 @@ async function tampilkanBeranda() {
     daftar.append(el("div", { class: "kosong" }, "Gagal memuat daftar warung."));
   }
 
-  app.append(el("div", { class: "sub" }, "Bukan pelanggan? "));
-  app.lastChild.append(tombolGanti());
-}
-
-function tombolGanti() {
-  const b = el("button", {}, "Ganti peran");
-  b.addEventListener("click", gantiPeran);
-  return b;
+  app.append(bagianGanti());
 }
 
 async function ambilToken() {
@@ -156,25 +134,18 @@ async function ambilToken() {
 // Langkah 1 setelah login: profil harus lengkap dulu
 function tampilkanFormProfil() {
   app.innerHTML = "";
-  app.append(el("h2", {}, "Lengkapi profil kamu"));
+  app.append(el("h1", {}, "Lengkapi profil kamu"));
   app.append(el("p", {}, "Data ini dipakai saat kamu memesan atau mengelola warung."));
 
-  const kartu = el("div", { class: "kartu", style: "width:100%;cursor:default" });
+  const kartu = el("div", { class: "card" });
 
-  const nama = el("input", { placeholder: "Nama lengkap", style: "width:100%;padding:10px;border:1px solid #d9d3c5;border-radius:10px;font:inherit;margin-top:4px" });
+  const nama = el("input", { placeholder: "Nama lengkap", type: "text" });
   nama.value = window.Clerk.user?.fullName || "";
-  const alamat = el("textarea", { rows: "3", placeholder: "Alamat lengkap", style: "width:100%;padding:10px;border:1px solid #d9d3c5;border-radius:10px;font:inherit;margin-top:4px" });
-  const hp = el("input", { placeholder: "Contoh: 081234567890", inputmode: "tel", style: "width:100%;padding:10px;border:1px solid #d9d3c5;border-radius:10px;font:inherit;margin-top:4px" });
+  const alamat = el("textarea", { rows: "3", placeholder: "Alamat lengkap" });
+  const hp = el("input", { placeholder: "Contoh: 081234567890", inputmode: "tel" });
 
-  const lNama = el("label", { style: "display:block;font-size:13px;color:#4a463e;margin-bottom:12px" }, "Nama");
-  lNama.append(nama);
-  const lAlamat = el("label", { style: "display:block;font-size:13px;color:#4a463e;margin-bottom:12px" }, "Alamat");
-  lAlamat.append(alamat);
-  const lHp = el("label", { style: "display:block;font-size:13px;color:#4a463e;margin-bottom:12px" }, "No HP");
-  lHp.append(hp);
-
-  const pesan = el("div", { style: "font-size:13px;color:#b91c1c;min-height:18px;margin-bottom:8px" });
-  const simpan = el("button", { class: "tombol" }, "Simpan dan lanjut");
+  const pesan = el("div", { class: "msg" });
+  const simpan = el("button", { class: "btn btn-primary btn-block", type: "button" }, "Simpan dan lanjut");
   simpan.addEventListener("click", async () => {
     pesan.textContent = "";
     try {
@@ -192,7 +163,13 @@ function tampilkanFormProfil() {
     }
   });
 
-  kartu.append(lNama, lAlamat, lHp, pesan, simpan);
+  kartu.append(
+    labelBungkus("Nama", nama),
+    labelBungkus("Alamat", alamat),
+    labelBungkus("No HP", hp),
+    pesan,
+    simpan
+  );
   app.append(kartu);
 }
 
@@ -214,7 +191,7 @@ function pilihPeranAtauBeranda() {
   else tampilkanPilihPeran();
 }
 
-// Tampilan Clerk dibuat gelap supaya sama dengan halaman
+// Tampilan Clerk dibuat gelap supaya sama dengan tema halaman
 const tampilanClerk = {
   variables: {
     colorPrimary: "#22d3ee",
@@ -257,17 +234,18 @@ window.addEventListener("load", async () => {
   await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
 
   if (window.Clerk.user) {
-    document.body.classList.remove("gelap");
-    document.querySelector("header").style.display = "flex";
+    document.body.classList.remove("login-page");
+    topbar.hidden = false;
     const keluar = document.getElementById("keluar");
-    keluar.style.display = "inline-block";
+    keluar.hidden = false;
     keluar.addEventListener("click", () => window.Clerk.signOut().then(() => {
       localStorage.removeItem(KUNCI_PERAN);
       location.reload();
     }));
     mulai();
   } else {
-    document.body.classList.add("gelap");
+    document.body.classList.add("login-page");
+    topbar.hidden = true;
     app.innerHTML = `
       <div class="login-wrap">
         <div class="brand-dark">Warung<span>Online</span></div>

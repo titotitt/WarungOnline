@@ -125,6 +125,97 @@ function tampilkanDashboard(warung) {
   muatProduk();
 }
 
+// Satu baris produk (tampilan biasa)
+function buatBaris(p) {
+  const baris = el("div", { class: "row-produk" });
+
+  const info = el("div");
+  info.append(el("div", { class: "nama-produk" }, p.nama));
+  info.append(el("small", { class: "muted" }, p.kategori + " · " + rupiah(p.harga)));
+
+  const aksi = el("div", { class: "aksi" });
+  const stokInput = el("input", { type: "number", min: "0", value: String(p.stok), class: "input-stok" });
+
+  // Ubah stok saja, cepat
+  const simpanStok = el("button", { class: "btn btn-ghost btn-sm", type: "button" }, "Simpan stok");
+  simpanStok.addEventListener("click", async () => {
+    try {
+      await api("/api/produk?id=" + p.id, { method: "PUT", body: JSON.stringify({
+        nama: p.nama, harga: p.harga, kategori: p.kategori, stok: Number(stokInput.value), foto_url: p.foto_url,
+      })});
+      await muatProduk();
+    } catch (err) { alert(err.message); }
+  });
+
+  // Edit semua data produk
+  const edit = el("button", { class: "btn btn-ghost btn-sm", type: "button" }, "Edit");
+  edit.addEventListener("click", () => baris.replaceWith(buatFormEdit(p)));
+
+  const hapus = el("button", { class: "btn btn-danger btn-sm", type: "button" }, "Hapus");
+  hapus.addEventListener("click", async () => {
+    if (!confirm("Hapus " + p.nama + "?")) return;
+    try {
+      await api("/api/produk?id=" + p.id, { method: "DELETE" });
+      await muatProduk();
+    } catch (err) { alert(err.message); }
+  });
+
+  aksi.append(el("span", { class: "muted small" }, "Stok"), stokInput, simpanStok, edit, hapus);
+  baris.append(info, aksi);
+  return baris;
+}
+
+// Form edit lengkap untuk satu produk
+function buatFormEdit(p) {
+  const wrap = el("div", { style: "padding:14px 0;border-bottom:1px solid var(--line)" });
+
+  const nama = el("input", { type: "text" });
+  nama.value = p.nama;
+  const harga = el("input", { type: "number", min: "0", inputmode: "numeric" });
+  harga.value = String(p.harga);
+  const kategori = el("input", { type: "text" });
+  kategori.value = p.kategori;
+  const stok = el("input", { type: "number", min: "0", inputmode: "numeric" });
+  stok.value = String(p.stok);
+
+  const pesan = el("div", { class: "msg" });
+
+  const grid = el("div", { class: "grid-form" });
+  grid.append(
+    labelBungkus("Nama produk", nama, "full"),
+    labelBungkus("Harga", harga),
+    labelBungkus("Kategori", kategori),
+    labelBungkus("Stok", stok)
+  );
+
+  const batal = el("button", { class: "btn btn-ghost btn-sm", type: "button" }, "Batal");
+  batal.addEventListener("click", () => wrap.replaceWith(buatBaris(p)));
+
+  const simpan = el("button", { class: "btn btn-primary btn-sm", type: "button" }, "Simpan");
+  simpan.addEventListener("click", async () => {
+    pesan.textContent = "";
+    simpan.disabled = true;
+    try {
+      await api("/api/produk?id=" + p.id, { method: "PUT", body: JSON.stringify({
+        nama: nama.value,
+        harga: Number(harga.value),
+        kategori: kategori.value,
+        stok: Number(stok.value || 0),
+        foto_url: p.foto_url,
+      })});
+      await muatProduk();
+    } catch (err) {
+      pesan.textContent = err.message;
+      simpan.disabled = false;
+    }
+  });
+
+  const aksi = el("div", { class: "aksi", style: "justify-content:flex-end;margin-top:4px" });
+  aksi.append(batal, simpan);
+  wrap.append(grid, pesan, aksi);
+  return wrap;
+}
+
 async function muatProduk() {
   const isi = document.getElementById("isi");
   isi.innerHTML = "";
@@ -135,39 +226,7 @@ async function muatProduk() {
     return;
   }
 
-  produk.forEach(p => {
-    const baris = el("div", { class: "row-produk" });
-
-    const info = el("div");
-    info.append(el("div", { class: "nama-produk" }, p.nama));
-    info.append(el("small", { class: "muted" }, p.kategori + " · " + rupiah(p.harga)));
-
-    const aksi = el("div", { class: "aksi" });
-    const stokInput = el("input", { type: "number", min: "0", value: String(p.stok), class: "input-stok" });
-
-    const simpan = el("button", { class: "btn btn-ghost btn-sm", type: "button" }, "Simpan stok");
-    simpan.addEventListener("click", async () => {
-      try {
-        await api("/api/produk?id=" + p.id, { method: "PUT", body: JSON.stringify({
-          nama: p.nama, harga: p.harga, kategori: p.kategori, stok: Number(stokInput.value), foto_url: p.foto_url,
-        })});
-        await muatProduk();
-      } catch (err) { alert(err.message); }
-    });
-
-    const hapus = el("button", { class: "btn btn-danger btn-sm", type: "button" }, "Hapus");
-    hapus.addEventListener("click", async () => {
-      if (!confirm("Hapus " + p.nama + "?")) return;
-      try {
-        await api("/api/produk?id=" + p.id, { method: "DELETE" });
-        await muatProduk();
-      } catch (err) { alert(err.message); }
-    });
-
-    aksi.append(el("span", { class: "muted small" }, "Stok"), stokInput, simpan, hapus);
-    baris.append(info, aksi);
-    isi.append(baris);
-  });
+  produk.forEach(p => isi.append(buatBaris(p)));
 }
 
 async function muat() {

@@ -261,7 +261,11 @@ window.addEventListener("load", async () => {
     app.append(el("p", {}, "Masuk dengan akun Gmail yang sudah terdaftar sebagai admin."));
     const slot = el("div", { class: "card" });
     app.append(slot);
-    window.Clerk.mountSignIn(slot, { appearance: tampilanClerk });
+    window.Clerk.mountSignIn(slot, {
+      appearance: tampilanClerk,
+      afterSignInUrl: "/admin.html",
+      afterSignUpUrl: "/admin.html",
+    });
     return;
   }
 

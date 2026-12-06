@@ -93,6 +93,7 @@ async function tampilkanBeranda() {
     app.append(el("h1", {}, "Halo, pemilik warung"));
     app.append(el("p", {}, "Kelola warung, menu, dan stok kamu."));
     app.append(el("a", { class: "btn btn-primary btn-block", href: "/owner.html" }, "Buka dashboard warung"));
+    app.append(el("a", { class: "btn btn-ghost btn-block", href: "/profile.html", style: "margin-top:10px" }, "Edit profil saya"));
     app.append(bagianGanti());
     return;
   }

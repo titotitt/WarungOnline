@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profil Saya - WarungOnline</title>
+<link rel="stylesheet" href="/theme.css">
+</head>
+<body>
+
+<header class="topbar">
+<div class="brand">Warung<span>Online</span> <span class="muted small">· Profil</span></div>
+<div class="aksi">
+<a class="btn btn-ghost btn-sm" href="/">Beranda</a>
+<button class="btn btn-ghost btn-sm" id="keluar">Keluar</button>
+</div>
+</header>
+
+<main class="wrap">
+<h1>Profil saya</h1>
+<p>Data ini dipakai saat kamu memesan dan mengelola warung.</p>
+<div id="app">Memuat...</div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@clerk/ui@1.47.2/dist/ui.browser.js" crossorigin="anonymous"></script>
+<script async crossorigin="anonymous" data-clerk-publishable-key="pk_test_b3V0Z29pbmctc3VuZmlzaC04Mzk5LmNsZXJrLmFjY291bnRzLmRldiQ" src="https://outgoing-sunfish-8399.clerk.accounts.dev/npm/@clerk/clerk-js@6.50.1/dist/clerk.browser.js" type="text/javascript"></script>
+<script>
+const app = document.getElementById("app");
+
+async function api(path, opsi = {}) {
+  const token = await window.Clerk.session.getToken();
+  const res = await fetch(path, {
+    ...opsi,
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token, ...(opsi.headers || {}) },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Terjadi kesalahan");
+  return data;
+}
+
+function el(tag, attrs = {}, teks) {
+  const e = document.createElement(tag);
+  Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v));
+  if (teks !== undefined) e.textContent = teks;
+  return e;
+}
+
+function labelBungkus(teks, input) {
+  const l = el("label", {}, teks);
+  l.append(input);
+  return l;
+}
+
+function baris(judul, nilai) {
+  const d = el("div", { style: "padding:12px 0;border-bottom:1px solid var(--line)" });
+  d.append(el("small", { class: "muted" }, judul));
+  d.append(el("div", { style: "font-weight:600;color:#fff;margin-top:4px;white-space:pre-line;word-break:break-word" }, nilai || "-"));
+  return d;
+}
+
+// Tampilan data (baca saja)
+function tampilkanLihat(profil) {
+  app.innerHTML = "";
+  const email = window.Clerk.user?.primaryEmailAddress?.emailAddress || "-";
+
+  const kartu = el("div", { class: "card" });
+  kartu.append(baris("Nama", profil.nama));
+  kartu.append(baris("Alamat", profil.alamat));
+  kartu.append(baris("No HP", profil.no_hp));
+  const akhir = el("div", { style: "padding-top:12px" });
+  akhir.append(el("small", { class: "muted" }, "Email Google (tidak bisa diubah)"));
+  akhir.append(el("div", { style: "font-weight:600;color:#fff;margin-top:4px;word-break:break-all" }, email));
+  kartu.append(akhir);
+
+  const edit = el("button", { class: "btn btn-primary btn-block", type: "button", style: "margin-top:16px" }, "Edit profil");
+  edit.addEventListener("click", () => tampilkanEdit(profil));
+  kartu.append(edit);
+
+  app.append(kartu);
+}
+
+// Form edit
+function tampilkanEdit(profil, pesanSukses = "") {
+  app.innerHTML = "";
+
+  const kartu = el("div", { class: "card" });
+  const nama = el("input", { type: "text", placeholder: "Nama lengkap" });
+  nama.value = profil?.nama || window.Clerk.user?.fullName || "";
+  const alamat = el("textarea", { rows: "3", placeholder: "Alamat lengkap" });
+  alamat.value = profil?.alamat || "";
+  const hp = el("input", { inputmode: "tel", placeholder: "Contoh: 081234567890" });
+  hp.value = profil?.no_hp || "";
+
+  const pesan = el("div", { class: "msg" });
+
+  const simpan = el("button", { class: "btn btn-primary btn-block", type: "button" }, "Simpan perubahan");
+  simpan.addEventListener("click", async () => {
+    pesan.textContent = "";
+    simpan.disabled = true;
+    try {
+      await api("/api/profil", { method: "POST", body: JSON.stringify({
+        nama: nama.value, alamat: alamat.value, no_hp: hp.value,
+      })});
+      const { profil: baru } = await api("/api/profil");
+      tampilkanLihat(baru);
+      const info = el("div", { class: "msg", style: "color:#34d399;margin-top:0" }, "Profil berhasil disimpan.");
+      app.prepend(info);
+    } catch (err) {
+      pesan.textContent = err.message;
+      simpan.disabled = false;
+    }
+  });
+
+  kartu.append(
+    labelBungkus("Nama", nama),
+    labelBungkus("Alamat", alamat),
+    labelBungkus("No HP", hp),
+    pesan,
+    simpan
+  );
+
+  if (profil) {
+    const batal = el("button", { class: "btn btn-ghost btn-block", type: "button", style: "margin-top:10px" }, "Batal");
+    batal.addEventListener("click", () => tampilkanLihat(profil));
+    kartu.append(batal);
+  } else {
+    kartu.prepend(el("div", { class: "msg", style: "color:#fbbf24;margin-top:0" }, "Profil kamu belum lengkap. Isi dulu ya."));
+  }
+
+  app.append(kartu);
+}
+
+async function muat() {
+  try {
+    const { profil } = await api("/api/profil");
+    if (!profil) tampilkanEdit(null);
+    else tampilkanLihat(profil);
+  } catch (err) {
+    app.textContent = "Gagal memuat profil: " + err.message;
+  }
+}
+
+window.addEventListener("load", async () => {
+  await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
+
+  if (!window.Clerk.user) {
+    location.replace("/");
+    return;
+  }
+
+  document.getElementById("keluar").addEventListener("click", () =>
+    window.Clerk.signOut().then(() => location.replace("/"))
+  );
+  muat();
+});
+</script>
+
+</body>
+</html>

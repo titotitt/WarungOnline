@@ -66,5 +66,10 @@ export async function onRequestPost({ request, env }: { request: Request; env: E
        lng = excluded.lng`
   ).bind(userId, nama, alamat, noHp, lat, lng).run();
 
+  // Samakan nomor WhatsApp warung dengan no HP profil (kalau pemilik sudah punya warung)
+  const nomorWa = noHp.startsWith("0") ? "62" + noHp.slice(1) : noHp.replace(/^\+/, "");
+  await env.DB.prepare("UPDATE warung SET nomor_wa = ? WHERE owner_id = ?")
+    .bind(nomorWa, userId).run();
+
   return respon({ ok: true }, 201);
 }

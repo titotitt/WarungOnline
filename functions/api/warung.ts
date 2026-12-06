@@ -13,6 +13,12 @@ function buatSlug(nama: string): string {
     .slice(0, 40) || "warung";
 }
 
+// Ubah nomor jadi format 62... (contoh: 0812... jadi 62812...)
+function normalisasiWa(nilai: string): string {
+  const angka = nilai.replace(/[^0-9]/g, "");
+  return angka.startsWith("0") ? "62" + angka.slice(1) : angka;
+}
+
 // GET  /api/warung  -> warung milik user yang login (atau null)
 export async function onRequestGet({ request, env }: { request: Request; env: Env }) {
   const userId = await ambilUserId(request);
@@ -36,7 +42,7 @@ export async function onRequestPost({ request, env }: { request: Request; env: E
 
   const body = (await request.json()) as { nama?: string; nomor_wa?: string };
   const nama = (body.nama || "").trim();
-  const nomorWa = (body.nomor_wa || "").replace(/[^0-9]/g, "");
+  const nomorWa = normalisasiWa(body.nomor_wa || "");
   if (!nama) return respon({ error: "Nama warung wajib diisi" }, 400);
 
   // Slug unik: coba nama dulu, lalu tambah angka jika sudah dipakai.
@@ -53,4 +59,27 @@ export async function onRequestPost({ request, env }: { request: Request; env: E
   ).bind(userId, nama, slug, nomorWa || null).run();
 
   return respon({ warung: { nama, slug, nomor_wa: nomorWa || null } }, 201);
+}
+
+// PUT /api/warung -> ubah nama dan nomor WA warung milik user { nama, nomor_wa }
+// Slug tidak berubah supaya link etalase yang sudah dibagikan tetap jalan.
+export async function onRequestPut({ request, env }: { request: Request; env: Env }) {
+  const userId = await ambilUserId(request);
+  if (!userId) return respon({ error: "Belum login" }, 401);
+
+  const body = (await request.json()) as { nama?: string; nomor_wa?: string };
+  const nama = (body.nama || "").trim();
+  const nomorWa = normalisasiWa(body.nomor_wa || "");
+
+  if (!nama) return respon({ error: "Nama warung wajib diisi" }, 400);
+  if (nomorWa && !/^62[0-9]{8,13}$/.test(nomorWa)) {
+    return respon({ error: "Nomor WhatsApp tidak valid, contoh: 081234567890" }, 400);
+  }
+
+  const hasil = await env.DB.prepare(
+    "UPDATE warung SET nama = ?, nomor_wa = ? WHERE owner_id = ?"
+  ).bind(nama, nomorWa || null, userId).run();
+
+  if (!hasil.meta?.changes) return respon({ error: "Kamu belum punya warung" }, 404);
+  return respon({ ok: true });
 }

@@ -78,7 +78,11 @@ function tampilkanDashboard(warung) {
   const info = el("div", { class: "card" });
   info.append(el("span", { class: "pill" }, "Warung aktif"));
   info.append(el("h2", { style: "margin-top:12px" }, warung.nama));
-  info.append(el("div", { class: "link-warung" }, location.origin + "/warung.html?slug=" + warung.slug));
+  info.append(el("small", { class: "muted" }, "WhatsApp: " + (warung.nomor_wa || "belum diisi")));
+  info.append(el("div", { class: "link-warung", style: "margin-top:8px" }, location.origin + "/warung.html?slug=" + warung.slug));
+  const editInfo = el("button", { class: "btn btn-ghost btn-sm", type: "button", style: "margin-top:12px" }, "Edit info warung");
+  editInfo.addEventListener("click", () => tampilkanEditWarung(warung));
+  info.append(editInfo);
   app.append(info);
 
   // Form tambah produk
@@ -123,6 +127,45 @@ function tampilkanDashboard(warung) {
   app.append(daftar);
 
   muatProduk();
+}
+
+// Form edit nama dan nomor WA warung
+function tampilkanEditWarung(warung) {
+  app.innerHTML = "";
+  const kartu = el("div", { class: "card" });
+  kartu.append(el("h2", {}, "Edit info warung"));
+
+  const nama = el("input", { type: "text" });
+  nama.value = warung.nama;
+  const wa = el("input", { inputmode: "numeric", placeholder: "Contoh: 081234567890" });
+  wa.value = warung.nomor_wa || "";
+
+  const pesan = el("div", { class: "msg" });
+  const simpan = el("button", { class: "btn btn-primary btn-block", type: "button" }, "Simpan");
+  simpan.addEventListener("click", async () => {
+    pesan.textContent = "";
+    simpan.disabled = true;
+    try {
+      await api("/api/warung", { method: "PUT", body: JSON.stringify({ nama: nama.value, nomor_wa: wa.value }) });
+      await muat();
+    } catch (err) {
+      pesan.textContent = err.message;
+      simpan.disabled = false;
+    }
+  });
+
+  const batal = el("button", { class: "btn btn-ghost btn-block", type: "button", style: "margin-top:10px" }, "Batal");
+  batal.addEventListener("click", () => muat());
+
+  kartu.append(
+    labelBungkus("Nama warung", nama),
+    labelBungkus("Nomor WhatsApp", wa),
+    el("div", { class: "small muted", style: "margin-bottom:8px" }, "Nomor ini dipakai untuk menerima pesanan dari pelanggan. Nomor di profil juga otomatis menyamakan nomor ini."),
+    pesan,
+    simpan,
+    batal
+  );
+  app.append(kartu);
 }
 
 // Satu baris produk (tampilan biasa)

@@ -36,7 +36,7 @@ body.gelap #app{width:100%}
 .brand-dark span{color:#22d3ee}
 .judul-dark{font-size:26px;font-weight:800;text-align:center;margin:0 0 6px;color:#fff}
 .sub-dark{color:#8aa4b8;font-size:14px;text-align:center;margin:0 0 26px;line-height:1.5}
-.frame{width:100%;max-width:400px;padding:22px;background:#0a1424;border:1px solid #22d3ee;border-radius:16px;box-shadow:0 0 0 1px rgba(34,211,238,.15),0 0 40px rgba(34,211,238,.25)}
+.frame{width:100%;max-width:400px}
 .kecil-dark{color:#5f7a8f;font-size:12px;text-align:center;margin:20px 0 0}
 </style>
 </head>
@@ -227,9 +227,15 @@ const tampilanClerk = {
     borderRadius: "10px",
   },
   elements: {
-    rootBox: { background: "transparent" },
-    cardBox: { boxShadow: "none", background: "transparent" },
-    card: { background: "#0a1424", boxShadow: "none", border: "1px solid rgba(34,211,238,.25)" },
+    rootBox: { width: "100%", background: "transparent" },
+    cardBox: { width: "100%", boxShadow: "none", background: "transparent" },
+    card: {
+      width: "100%",
+      background: "#0a1424",
+      border: "1px solid #22d3ee",
+      borderRadius: "16px",
+      boxShadow: "0 0 0 1px rgba(34,211,238,.15), 0 0 40px rgba(34,211,238,.25)",
+    },
     headerTitle: { color: "#e6f9ff", fontWeight: 800 },
     headerSubtitle: { color: "#8aa4b8" },
     socialButtonsBlockButton: { background: "#0f1d33", border: "1px solid #1e3a5c", color: "#e6f9ff" },

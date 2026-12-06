@@ -7,7 +7,7 @@ interface Env {
 // GET /api/etalase/:slug -> data warung dan produknya (publik, tanpa login)
 export async function onRequestGet({ params, env }: { params: { slug: string }; env: Env }) {
   const warung = await env.DB.prepare(
-    "SELECT id, nama, slug, nomor_wa FROM warung WHERE slug = ?"
+    "SELECT id, nama, slug, nomor_wa FROM warung WHERE slug = ? AND aktif = 1"
   ).bind(params.slug).first();
 
   if (!warung) return respon({ error: "Warung tidak ditemukan" }, 404);

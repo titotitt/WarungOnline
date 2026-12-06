@@ -34,3 +34,12 @@ CREATE TABLE IF NOT EXISTS profil (
 -- Lokasi di peta (ditambahkan kemudian)
 ALTER TABLE profil ADD COLUMN lat REAL;
 ALTER TABLE profil ADD COLUMN lng REAL;
+
+-- Admin portal: daftar user yang boleh membuka halaman admin
+CREATE TABLE IF NOT EXISTS admin (
+  user_id TEXT PRIMARY KEY,
+  dibuat_pada TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Status warung: 1 = aktif, 0 = nonaktif (tidak tampil di etalase)
+ALTER TABLE warung ADD COLUMN aktif INTEGER NOT NULL DEFAULT 1;

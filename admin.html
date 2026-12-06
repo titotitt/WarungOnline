@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin - WarungOnline</title>
+<link rel="stylesheet" href="/theme.css">
+<style>
+.grid-stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:6px}
+.stat{margin-bottom:0}
+.stat .label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.stat .angka{font-size:26px;font-weight:800;color:#fff;margin-top:6px}
+.tabel-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;color:var(--text)}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.06em;background:var(--panel2)}
+tr:last-child td{border-bottom:0}
+.pill-off{color:var(--danger);border-color:rgba(248,113,113,.5)}
+.pill-on{color:#34d399;border-color:rgba(52,211,153,.5)}
+.link-tabel{color:var(--accent);text-decoration:none}
+.kode{font-family:ui-monospace,Consolas,monospace;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;word-break:break-all;color:#fff;margin:8px 0 12px}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+<div class="brand">Warung<span>Online</span> <span class="muted small">· Admin</span></div>
+<div class="aksi">
+<a class="btn btn-ghost btn-sm" href="/">Beranda</a>
+<button class="btn btn-ghost btn-sm" id="keluar">Keluar</button>
+</div>
+</header>
+
+<main class="wrap lebar">
+<div id="app">Memuat...</div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@clerk/ui@1.47.2/dist/ui.browser.js" crossorigin="anonymous"></script>
+<script async crossorigin="anonymous" data-clerk-publishable-key="pk_test_b3V0Z29pbmctc3VuZmlzaC04Mzk5LmNsZXJrLmFjY291bnRzLmRldiQ" src="https://outgoing-sunfish-8399.clerk.accounts.dev/npm/@clerk/clerk-js@6.50.1/dist/clerk.browser.js" type="text/javascript"></script>
+<script>
+const app = document.getElementById("app");
+let semuaWarung = [];
+let semuaPengguna = [];
+let kolomCari = null;
+
+async function api(path, opsi = {}) {
+  const token = await window.Clerk.session.getToken();
+  const res = await fetch(path, {
+    ...opsi,
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token, ...(opsi.headers || {}) },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || "Terjadi kesalahan");
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
+  return data;
+}
+
+function el(tag, attrs = {}, teks) {
+  const e = document.createElement(tag);
+  Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v));
+  if (teks !== undefined) e.textContent = teks;
+  return e;
+}
+
+function tanggal(s) {
+  if (!s) return "-";
+  const d = new Date(s.replace(" ", "T") + "Z");
+  return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+}
+
+// Tampilan kalau yang login belum terdaftar sebagai admin
+function tampilkanTolak(userId) {
+  app.innerHTML = "";
+  const kartu = el("div", { class: "card" });
+  kartu.append(el("h2", {}, "Akses admin dibutuhkan"));
+  kartu.append(el("p", {}, "Akun ini belum terdaftar sebagai admin. Kirim User ID di bawah ke admin utama untuk ditambahkan."));
+  kartu.append(el("div", { class: "kode" }, userId || "-"));
+
+  const salin = el("button", { class: "btn btn-ghost btn-sm", type: "button" }, "Salin User ID");
+  salin.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(userId);
+      salin.textContent = "Tersalin";
+    } catch {
+      salin.textContent = "Gagal menyalin, salin manual";
+    }
+  });
+  kartu.append(salin);
+  app.append(kartu);
+}
+
+function tampilkanDashboard(stats) {
+  app.innerHTML = "";
+
+  const grid = el("div", { class: "grid-stat" });
+  const angkaStat = [
+    ["Total warung", stats.total_warung],
+    ["Warung aktif", stats.warung_aktif],
+    ["Total produk", stats.total_produk],
+    ["Pengguna terdaftar", stats.total_pengguna],
+    ["Daftar 7 hari", stats.pengguna_7_hari],
+  ];
+  angkaStat.forEach(([label, nilai]) => {
+    const kartu = el("div", { class: "card stat" });
+    kartu.append(el("div", { class: "label" }, label), el("div", { class: "angka" }, String(nilai ?? 0)));
+    grid.append(kartu);
+  });
+  app.append(grid);
+
+  kolomCari = el("input", { type: "search", placeholder: "Cari nama, slug, pemilik, nomor HP, atau alamat..." });
+  kolomCari.addEventListener("input", renderTabel);
+  const wadahCari = el("div", { style: "margin:14px 0 4px" });
+  wadahCari.append(kolomCari);
+  app.append(wadahCari);
+
+  const kartuWarung = el("div", { class: "card" });
+  kartuWarung.append(el("h2", {}, "Warung"));
+  kartuWarung.append(el("div", { id: "tabel-warung" }));
+  app.append(kartuWarung);
+
+  const kartuPengguna = el("div", { class: "card" });
+  kartuPengguna.append(el("h2", {}, "Pengguna terdaftar"));
+  kartuPengguna.append(el("div", { id: "tabel-pengguna" }));
+  app.append(kartuPengguna);
+
+  renderTabel();
+}
+
+function tabel(kepala, barisData) {
+  if (!barisData.length) return el("div", { class: "kosong" }, "Tidak ada data.");
+
+  const wrap = el("div", { class: "tabel-wrap" });
+  const t = el("table");
+  const thead = el("thead");
+  const trHead = el("tr");
+  kepala.forEach(h => trHead.append(el("th", {}, h)));
+  thead.append(trHead);
+
+  const tbody = el("tbody");
+  barisData.forEach(sel => {
+    const tr = el("tr");
+    sel.forEach(c => {
+      const td = el("td");
+      if (c instanceof Node) td.append(c);
+      else td.textContent = c ?? "-";
+      tr.append(td);
+    });
+    tbody.append(tr);
+  });
+
+  t.append(thead, tbody);
+  wrap.append(t);
+  return wrap;
+}
+
+function renderTabel() {
+  const q = (kolomCari?.value || "").trim().toLowerCase();
+  const cocok = teks => !q || teks.toLowerCase().includes(q);
+
+  const warungCocok = semuaWarung.filter(w =>
+    cocok([w.nama, w.slug, w.nama_pemilik, w.nomor_wa].filter(Boolean).join(" "))
+  );
+  const penggunaCocok = semuaPengguna.filter(p =>
+    cocok([p.nama, p.no_hp, p.alamat].filter(Boolean).join(" "))
+  );
+
+  // Tabel warung
+  const isiWarung = warungCocok.map(w => {
+    const status = el("span", { class: "pill " + (w.aktif ? "pill-on" : "pill-off") }, w.aktif ? "Aktif" : "Nonaktif");
+
+    const link = el("a", { class: "link-tabel", href: "/warung.html?slug=" + encodeURIComponent(w.slug), target: "_blank", rel: "noopener" }, w.slug);
+
+    const tombol = el("button", {
+      class: "btn btn-sm " + (w.aktif ? "btn-danger" : "btn-ghost"),
+      type: "button",
+    }, w.aktif ? "Nonaktifkan" : "Aktifkan");
+    tombol.addEventListener("click", async () => {
+      tombol.disabled = true;
+      try {
+        await api("/api/admin/warung", { method: "PUT", body: JSON.stringify({ id: w.id, aktif: !w.aktif }) });
+        await muat();
+      } catch (err) {
+        alert(err.message);
+        tombol.disabled = false;
+      }
+    });
+
+    return [w.nama, link, w.nama_pemilik, w.nomor_wa, w.jumlah_produk, status, tanggal(w.dibuat_pada), tombol];
+  });
+
+  document.getElementById("tabel-warung").replaceChildren(
+    tabel(["Nama", "Link", "Pemilik", "WhatsApp", "Produk", "Status", "Dibuat", "Aksi"], isiWarung)
+  );
+
+  // Tabel pengguna (data lengkap, sesuai akses admin)
+  const isiPengguna = penggunaCocok.map(p => [
+    p.nama,
+    p.no_hp,
+    p.alamat,
+    p.punya_warung ? "Ya" : "Tidak",
+    tanggal(p.dibuat_pada),
+  ]);
+
+  document.getElementById("tabel-pengguna").replaceChildren(
+    tabel(["Nama", "No HP", "Alamat", "Punya warung", "Daftar"], isiPengguna)
+  );
+}
+
+async function muat() {
+  try {
+    const data = await api("/api/admin/data");
+    semuaWarung = data.warung;
+    semuaPengguna = data.pengguna;
+    tampilkanDashboard(data.stats);
+  } catch (err) {
+    if (err.status === 403) return tampilkanTolak(err.data.user_id);
+    if (err.status === 401) return location.replace("/");
+    app.textContent = "Gagal memuat: " + err.message;
+  }
+}
+
+// Tampilan Clerk gelap, sama seperti halaman utama
+const tampilanClerk = {
+  variables: {
+    colorPrimary: "#22d3ee",
+    colorTextOnPrimaryBackground: "#04111f",
+    colorBackground: "#0a1424",
+    colorText: "#e6f9ff",
+    colorTextSecondary: "#8aa4b8",
+    colorInputBackground: "#0f1d33",
+    colorInputText: "#e6f9ff",
+    borderRadius: "10px",
+  },
+  elements: {
+    card: { background: "transparent", boxShadow: "none", border: "none", width: "100%" },
+    rootBox: { width: "100%" },
+    cardBox: { width: "100%", boxShadow: "none", background: "transparent" },
+    headerTitle: { color: "#e6f9ff" },
+    headerSubtitle: { color: "#8aa4b8" },
+    formFieldLabel: { color: "#8aa4b8" },
+    footerActionText: { color: "#8aa4b8" },
+    footerActionLink: { color: "#22d3ee" },
+  },
+};
+
+window.addEventListener("load", async () => {
+  await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
+
+  document.getElementById("keluar").addEventListener("click", () =>
+    window.Clerk.signOut().then(() => location.replace("/"))
+  );
+
+  if (!window.Clerk.user) {
+    app.innerHTML = "";
+    app.append(el("h1", {}, "Admin"));
+    app.append(el("p", {}, "Masuk dengan akun Gmail yang sudah terdaftar sebagai admin."));
+    const slot = el("div", { class: "card" });
+    app.append(slot);
+    window.Clerk.mountSignIn(slot, { appearance: tampilanClerk });
+    return;
+  }
+
+  muat();
+});
+</script>
+
+</body>
+</html>

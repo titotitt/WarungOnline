@@ -23,16 +23,21 @@ p{color:#4a463e;margin:0 0 16px}
 .sub button{background:none;border:0;color:#c2410c;text-decoration:underline;cursor:pointer;font:inherit;padding:0}
 #app{display:flex;flex-direction:column;align-items:center}
 .kosong{color:#7a7468;text-align:center;padding:24px 0}
-.hero-login{width:100%;background:#c2410c;color:#fff;border-radius:24px;padding:28px 24px;position:relative;overflow:hidden}
-.hero-login::after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.08)}
-.badge{display:inline-block;background:rgba(255,255,255,.18);padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:.04em}
-.hero-login h2{color:#fff;font-size:26px;line-height:1.2;margin:14px 0 8px}
-.hero-login .lead{color:#ffe4d6;margin:0;font-size:15px;line-height:1.5}
-.fitur{display:grid;gap:10px;margin-top:20px}
-.fitur div{background:rgba(255,255,255,.14);border-radius:12px;padding:12px 14px;font-size:14px;display:flex;align-items:center;gap:10px}
-.fitur svg{flex:0 0 auto}
-.kartu-login{background:#fff;border-radius:20px;padding:20px;box-shadow:0 10px 30px rgba(29,27,23,.08);width:100%;margin-top:16px}
-.kecil{font-size:12px;color:#7a7468;text-align:center;margin:14px 0 0}
+
+/* ===== Tampilan login (gelap, neon) ===== */
+body.gelap{background:#050b16;color:#e6f9ff}
+body.gelap header{display:none}
+body.gelap main{max-width:none;padding:0}
+body.gelap #app{width:100%}
+.login-wrap{position:relative;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 16px;overflow:hidden;width:100%}
+.login-wrap::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(rgba(34,211,238,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.06) 1px,transparent 1px);background-size:44px 44px}
+.login-wrap > *{position:relative}
+.brand-dark{font-weight:800;font-size:22px;letter-spacing:.02em;color:#fff;margin-bottom:18px}
+.brand-dark span{color:#22d3ee}
+.judul-dark{font-size:26px;font-weight:800;text-align:center;margin:0 0 6px;color:#fff}
+.sub-dark{color:#8aa4b8;font-size:14px;text-align:center;margin:0 0 26px;line-height:1.5}
+.frame{width:100%;max-width:400px;padding:22px;background:#0a1424;border:1px solid #22d3ee;border-radius:16px;box-shadow:0 0 0 1px rgba(34,211,238,.15),0 0 40px rgba(34,211,238,.25)}
+.kecil-dark{color:#5f7a8f;font-size:12px;text-align:center;margin:20px 0 0}
 </style>
 </head>
 <body>
@@ -209,10 +214,26 @@ function pilihPeranAtauBeranda() {
   else tampilkanPilihPeran();
 }
 
+// Tampilan Clerk dibuat gelap supaya sama dengan halaman
+const tampilanClerk = {
+  variables: {
+    colorPrimary: "#22d3ee",
+    colorTextOnPrimaryBackground: "#04111f",
+    colorBackground: "#0a1424",
+    colorText: "#e6f9ff",
+    colorTextSecondary: "#8aa4b8",
+    colorInputBackground: "#0f1d33",
+    colorInputText: "#e6f9ff",
+    borderRadius: "10px",
+  },
+};
+
 window.addEventListener("load", async () => {
   await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
 
   if (window.Clerk.user) {
+    document.body.classList.remove("gelap");
+    document.querySelector("header").style.display = "flex";
     const keluar = document.getElementById("keluar");
     keluar.style.display = "inline-block";
     keluar.addEventListener("click", () => window.Clerk.signOut().then(() => {
@@ -221,31 +242,16 @@ window.addEventListener("load", async () => {
     }));
     mulai();
   } else {
-    app.innerHTML = "";
+    document.body.classList.add("gelap");
     app.innerHTML = `
-      <section class="hero-login">
-        <span class="badge">UNTUK WARUNG &amp; PELANGGAN</span>
-        <h2>Warung kamu, online dalam hitungan menit.</h2>
-        <p class="lead">Atur menu dan stok, lalu terima pesanan lewat WhatsApp.</p>
-        <div class="fitur">
-          <div>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><path d="M3 9l1-5h16l1 5M3 9h18M3 9v11h18V9M9 20v-6h6v6"/></svg>
-            Etalase warung dengan link sendiri
-          </div>
-          <div>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
-            Stok habis otomatis disembunyikan
-          </div>
-          <div>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z"/></svg>
-            Pesanan langsung masuk ke WhatsApp
-          </div>
-        </div>
-      </section>
-      <div class="kartu-login"><div id="clerk-slot"></div></div>
-      <p class="kecil">Masuk cukup dengan akun Gmail, tanpa password.</p>
-    `;
-    window.Clerk.mountSignIn(document.getElementById("clerk-slot"));
+      <div class="login-wrap">
+        <div class="brand-dark">Warung<span>Online</span></div>
+        <h1 class="judul-dark">Selamat datang</h1>
+        <p class="sub-dark">Masuk dengan akun Gmail kamu untuk mulai</p>
+        <div class="frame"><div id="clerk-slot"></div></div>
+        <p class="kecil-dark">Tanpa password · Didukung Clerk</p>
+      </div>`;
+    window.Clerk.mountSignIn(document.getElementById("clerk-slot"), { appearance: tampilanClerk });
   }
 });
 </script>

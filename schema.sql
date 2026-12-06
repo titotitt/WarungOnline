@@ -43,3 +43,19 @@ CREATE TABLE IF NOT EXISTS admin (
 
 -- Status warung: 1 = aktif, 0 = nonaktif (tidak tampil di etalase)
 ALTER TABLE warung ADD COLUMN aktif INTEGER NOT NULL DEFAULT 1;
+
+-- Login admin dengan username + password (hash PBKDF2, tidak menyimpan password asli)
+CREATE TABLE IF NOT EXISTS admin_akun (
+  username TEXT PRIMARY KEY,
+  hash TEXT NOT NULL,
+  salt TEXT NOT NULL,
+  iterasi INTEGER NOT NULL,
+  dibuat_pada TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Sesi login admin (token disimpan dalam bentuk hash SHA-256)
+CREATE TABLE IF NOT EXISTS admin_sesi (
+  token_hash TEXT PRIMARY KEY,
+  username TEXT NOT NULL,
+  kadaluarsa INTEGER NOT NULL
+);

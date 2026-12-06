@@ -20,6 +20,12 @@ tr:last-child td{border-bottom:0}
 .pill-on{color:#34d399;border-color:rgba(52,211,153,.5)}
 .link-tabel{color:var(--accent);text-decoration:none}
 .kode{font-family:ui-monospace,Consolas,monospace;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;word-break:break-all;color:#fff;margin:8px 0 12px}
+.form-admin input{display:block;width:100%;margin:8px 0;padding:10px 12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text);font:inherit}
+.form-admin input:focus{outline:none;border-color:var(--accent)}
+.form-admin button{margin-top:6px}
+.daftar-akun{margin:8px 0 0;padding:0;list-style:none}
+.daftar-akun li{padding:8px 0;border-bottom:1px solid var(--line);color:var(--text)}
+.daftar-akun li:last-child{border-bottom:0}
 </style>
 </head>
 <body>
@@ -39,17 +45,31 @@ tr:last-child td{border-bottom:0}
 <script src="https://cdn.jsdelivr.net/npm/@clerk/ui@1.47.2/dist/ui.browser.js" crossorigin="anonymous"></script>
 <script async crossorigin="anonymous" data-clerk-publishable-key="pk_test_b3V0Z29pbmctc3VuZmlzaC04Mzk5LmNsZXJrLmFjY291bnRzLmRldiQ" src="https://outgoing-sunfish-8399.clerk.accounts.dev/npm/@clerk/clerk-js@6.50.1/dist/clerk.browser.js" type="text/javascript"></script>
 <script>
+const KUNCI_SESI = "wo_admin_sesi";
 const app = document.getElementById("app");
 let semuaWarung = [];
 let semuaPengguna = [];
 let kolomCari = null;
 
+function ambilSesi() {
+  try { return sessionStorage.getItem(KUNCI_SESI) || ""; } catch { return ""; }
+}
+function simpanSesi(token) {
+  try {
+    if (token) sessionStorage.setItem(KUNCI_SESI, token);
+    else sessionStorage.removeItem(KUNCI_SESI);
+  } catch {}
+}
+
 async function api(path, opsi = {}) {
-  const token = await window.Clerk.session.getToken();
-  const res = await fetch(path, {
-    ...opsi,
-    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token, ...(opsi.headers || {}) },
-  });
+  const headers = { "Content-Type": "application/json", ...(opsi.headers || {}) };
+  const sesi = ambilSesi();
+  if (sesi) headers["X-Admin-Session"] = sesi;
+  if (window.Clerk && window.Clerk.session) {
+    headers["Authorization"] = "Bearer " + await window.Clerk.session.getToken();
+  }
+
+  const res = await fetch(path, { ...opsi, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.error || "Terjadi kesalahan");
@@ -71,6 +91,55 @@ function tanggal(s) {
   if (!s) return "-";
   const d = new Date(s.replace(" ", "T") + "Z");
   return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+}
+
+// Form login username + password
+function tampilkanLogin(pesan) {
+  app.innerHTML = "";
+  app.append(el("h1", {}, "Admin"));
+  app.append(el("p", {}, "Masuk dengan username dan password admin."));
+
+  const kartu = el("div", { class: "card form-admin" });
+  const form = el("form", {});
+  const username = el("input", { type: "text", placeholder: "Username", autocomplete: "username", required: "" });
+  const password = el("input", { type: "password", placeholder: "Password", autocomplete: "current-password", required: "" });
+  const tombol = el("button", { class: "btn btn-primary btn-block", type: "submit" }, "Masuk");
+  const msg = el("div", { class: "msg" }, pesan || "");
+  form.append(username, password, tombol, msg);
+  kartu.append(form);
+  app.append(kartu);
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    tombol.disabled = true;
+    msg.textContent = "";
+    try {
+      const res = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: username.value, password: password.value }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Login gagal");
+      simpanSesi(data.token);
+      muat();
+    } catch (err) {
+      msg.textContent = err.message;
+      tombol.disabled = false;
+    }
+  });
+
+  // Login Gmail sebagai alternatif
+  app.append(el("p", { class: "muted", style: "text-align:center;margin:18px 0 6px" }, "atau masuk dengan Gmail"));
+  const slot = el("div", { class: "card" });
+  app.append(slot);
+  if (window.Clerk && !window.Clerk.user) {
+    window.Clerk.mountSignIn(slot, {
+      appearance: tampilanClerk,
+      afterSignInUrl: "/admin.html",
+      afterSignUpUrl: "/admin.html",
+    });
+  }
 }
 
 // Tampilan kalau yang login belum terdaftar sebagai admin
@@ -128,7 +197,62 @@ function tampilkanDashboard(stats) {
   kartuPengguna.append(el("div", { id: "tabel-pengguna" }));
   app.append(kartuPengguna);
 
+  app.append(bagianAkun());
+
   renderTabel();
+  muatDaftarAkun();
+}
+
+// Bagian untuk membuat atau mengganti akun login username + password
+function bagianAkun() {
+  const kartu = el("div", { class: "card form-admin" });
+  kartu.append(el("h2", {}, "Akun login admin"));
+  kartu.append(el("p", { class: "muted" }, "Username dan password untuk masuk tanpa Gmail. Password minimal 10 karakter dan disimpan dalam bentuk hash. Mengisi username yang sudah ada akan mengganti passwordnya. Bagian ini hanya bisa diubah lewat login Gmail."));
+
+  const daftar = el("ul", { class: "daftar-akun", id: "daftar-akun" }, "");
+  kartu.append(daftar);
+
+  const form = el("form", {});
+  const username = el("input", { type: "text", placeholder: "Username baru (misal sys_admin)", autocomplete: "off", required: "" });
+  const password = el("input", { type: "password", placeholder: "Password baru (minimal 10 karakter)", autocomplete: "new-password", required: "" });
+  const tombol = el("button", { class: "btn btn-primary btn-block", type: "submit" }, "Simpan akun");
+  const msg = el("div", { class: "msg" }, "");
+  form.append(username, password, tombol, msg);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    tombol.disabled = true;
+    msg.textContent = "";
+    try {
+      await api("/api/admin/akun", {
+        method: "POST",
+        body: JSON.stringify({ username: username.value, password: password.value }),
+      });
+      msg.textContent = "Akun tersimpan.";
+      password.value = "";
+      muatDaftarAkun();
+    } catch (err) {
+      msg.textContent = err.message;
+    } finally {
+      tombol.disabled = false;
+    }
+  });
+  kartu.append(form);
+  return kartu;
+}
+
+async function muatDaftarAkun() {
+  const daftar = document.getElementById("daftar-akun");
+  if (!daftar) return;
+  try {
+    const { akun } = await api("/api/admin/akun");
+    daftar.replaceChildren(...(akun.length
+      ? akun.map(a => el("li", {}, a.username + "  ·  dibuat " + tanggal(a.dibuat_pada)))
+      : [el("li", { class: "muted" }, "Belum ada akun login.")]));
+  } catch (err) {
+    daftar.replaceChildren(el("li", { class: "muted" }, err.status === 403
+      ? "Daftar akun hanya bisa dilihat lewat login Gmail admin."
+      : err.message));
+  }
 }
 
 function tabel(kepala, barisData) {
@@ -169,7 +293,6 @@ function renderTabel() {
     cocok([p.nama, p.no_hp, p.alamat].filter(Boolean).join(" "))
   );
 
-  // Tabel warung
   const isiWarung = warungCocok.map(w => {
     const status = el("span", { class: "pill " + (w.aktif ? "pill-on" : "pill-off") }, w.aktif ? "Aktif" : "Nonaktif");
 
@@ -197,7 +320,6 @@ function renderTabel() {
     tabel(["Nama", "Link", "Pemilik", "WhatsApp", "Produk", "Status", "Dibuat", "Aksi"], isiWarung)
   );
 
-  // Tabel pengguna (data lengkap, sesuai akses admin)
   const isiPengguna = penggunaCocok.map(p => [
     p.nama,
     p.no_hp,
@@ -212,6 +334,9 @@ function renderTabel() {
 }
 
 async function muat() {
+  const adaClerk = !!(window.Clerk && window.Clerk.user);
+  if (!ambilSesi() && !adaClerk) return tampilkanLogin();
+
   try {
     const data = await api("/api/admin/data");
     semuaWarung = data.warung;
@@ -219,7 +344,10 @@ async function muat() {
     tampilkanDashboard(data.stats);
   } catch (err) {
     if (err.status === 403) return tampilkanTolak(err.data.user_id);
-    if (err.status === 401) return location.replace("/");
+    if (err.status === 401) {
+      simpanSesi("");
+      return tampilkanLogin("Sesi habis, silakan masuk lagi.");
+    }
     app.textContent = "Gagal memuat: " + err.message;
   }
 }
@@ -251,23 +379,15 @@ const tampilanClerk = {
 window.addEventListener("load", async () => {
   await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
 
-  document.getElementById("keluar").addEventListener("click", () =>
-    window.Clerk.signOut().then(() => location.replace("/"))
-  );
-
-  if (!window.Clerk.user) {
-    app.innerHTML = "";
-    app.append(el("h1", {}, "Admin"));
-    app.append(el("p", {}, "Masuk dengan akun Gmail yang sudah terdaftar sebagai admin."));
-    const slot = el("div", { class: "card" });
-    app.append(slot);
-    window.Clerk.mountSignIn(slot, {
-      appearance: tampilanClerk,
-      afterSignInUrl: "/admin.html",
-      afterSignUpUrl: "/admin.html",
-    });
-    return;
-  }
+  document.getElementById("keluar").addEventListener("click", async () => {
+    try {
+      const sesi = ambilSesi();
+      if (sesi) await fetch("/api/admin/login", { method: "DELETE", headers: { "X-Admin-Session": sesi } });
+    } catch {}
+    simpanSesi("");
+    if (window.Clerk.user) await window.Clerk.signOut();
+    location.replace("/admin.html");
+  });
 
   muat();
 });

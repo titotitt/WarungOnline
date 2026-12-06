@@ -30,3 +30,7 @@ CREATE TABLE IF NOT EXISTS profil (
   no_hp TEXT NOT NULL,
   dibuat_pada TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Lokasi di peta (ditambahkan kemudian)
+ALTER TABLE profil ADD COLUMN lat REAL;
+ALTER TABLE profil ADD COLUMN lng REAL;

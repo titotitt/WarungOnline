@@ -5,6 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Profil Saya - WarungOnline</title>
 <link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="anonymous">
+<style>
+/* Peta dibuat gelap supaya cocok dengan tema */
+.leaflet-container{background:#0a1424;font-family:inherit}
+.leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.95)}
+.leaflet-control-attribution{background:rgba(10,20,36,.8)!important;color:#8aa4b8!important}
+.leaflet-control-attribution a{color:#22d3ee!important}
+.peta{height:260px;border-radius:12px;border:1px solid var(--line);overflow:hidden;margin-bottom:12px}
+.peta-kecil{height:180px;border-radius:12px;border:1px solid var(--line);overflow:hidden;margin-top:8px}
+.tautan-kecil{font-size:13px;color:var(--accent);word-break:break-all}
+</style>
 </head>
 <body>
 
@@ -22,6 +33,7 @@
 <div id="app">Memuat...</div>
 </main>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@clerk/ui@1.47.2/dist/ui.browser.js" crossorigin="anonymous"></script>
 <script async crossorigin="anonymous" data-clerk-publishable-key="pk_test_b3V0Z29pbmctc3VuZmlzaC04Mzk5LmNsZXJrLmFjY291bnRzLmRldiQ" src="https://outgoing-sunfish-8399.clerk.accounts.dev/npm/@clerk/clerk-js@6.50.1/dist/clerk.browser.js" type="text/javascript"></script>
 <script>
@@ -58,15 +70,82 @@ function baris(judul, nilai) {
   return d;
 }
 
+// Ambil koordinat dari teks: link Google Maps lengkap atau "lat,lng"
+function ambilKoordinat(teks) {
+  const pola = [
+    /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,            // ...@-6.9175,107.6191,17z
+    /[?&]q=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,       // ...?q=-6.9175,107.6191
+    /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,        // ...!3d-6.9175!4d107.6191
+    /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/ // -6.9175, 107.6191
+  ];
+  for (const p of pola) {
+    const m = teks.match(p);
+    if (m) {
+      const lat = Number(m[1]), lng = Number(m[2]);
+      if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng };
+    }
+  }
+  return null;
+}
+
+// Peta Leaflet. statis = true untuk tampilan baca saja.
+function buatPeta(wadah, awal, onChange, statis = false) {
+  const pusat = awal ? [awal.lat, awal.lng] : [-2.5, 118];
+  const peta = L.map(wadah, { scrollWheelZoom: !statis, dragging: !statis, zoomControl: !statis })
+    .setView(pusat, awal ? 16 : 5);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: "© OpenStreetMap",
+  }).addTo(peta);
+
+  let marker = null;
+
+  function pasang(latlng) {
+    if (!marker) {
+      marker = L.marker(latlng, { draggable: !statis }).addTo(peta);
+      if (!statis) marker.on("dragend", () => onChange && onChange(marker.getLatLng()));
+    } else {
+      marker.setLatLng(latlng);
+    }
+    peta.setView(latlng, Math.max(peta.getZoom(), 16));
+    if (onChange) onChange(latlng);
+  }
+
+  if (awal) pasang(pusat);
+  if (!statis) peta.on("click", e => pasang(e.latlng));
+
+  setTimeout(() => peta.invalidateSize(), 0);
+  return { peta, pasang };
+}
+
+function linkGoogleMaps(lat, lng) {
+  return "https://www.google.com/maps?q=" + lat + "," + lng;
+}
+
 // Tampilan data (baca saja)
 function tampilkanLihat(profil) {
   app.innerHTML = "";
   const email = window.Clerk.user?.primaryEmailAddress?.emailAddress || "-";
+  const punyaLokasi = profil.lat != null && profil.lng != null;
 
   const kartu = el("div", { class: "card" });
   kartu.append(baris("Nama", profil.nama));
   kartu.append(baris("Alamat", profil.alamat));
   kartu.append(baris("No HP", profil.no_hp));
+
+  const lokasi = el("div", { style: "padding:12px 0;border-bottom:1px solid var(--line)" });
+  lokasi.append(el("small", { class: "muted" }, "Lokasi di peta"));
+  if (punyaLokasi) {
+    lokasi.append(el("div", { style: "margin-top:4px;color:#fff;font-weight:600" }, profil.lat.toFixed(6) + ", " + profil.lng.toFixed(6)));
+    lokasi.append(el("a", { class: "tautan-kecil", href: linkGoogleMaps(profil.lat, profil.lng), target: "_blank", rel: "noopener" }, "Buka di Google Maps"));
+    const kotakPeta = el("div", { class: "peta-kecil" });
+    lokasi.append(kotakPeta);
+    setTimeout(() => buatPeta(kotakPeta, { lat: profil.lat, lng: profil.lng }, null, true), 0);
+  } else {
+    lokasi.append(el("div", { class: "muted", style: "margin-top:4px" }, "Belum diatur"));
+  }
+  kartu.append(lokasi);
+
   const akhir = el("div", { style: "padding-top:12px" });
   akhir.append(el("small", { class: "muted" }, "Email Google (tidak bisa diubah)"));
   akhir.append(el("div", { style: "font-weight:600;color:#fff;margin-top:4px;word-break:break-all" }, email));
@@ -80,31 +159,92 @@ function tampilkanLihat(profil) {
 }
 
 // Form edit
-function tampilkanEdit(profil, pesanSukses = "") {
+function tampilkanEdit(profil) {
   app.innerHTML = "";
 
   const kartu = el("div", { class: "card" });
   const nama = el("input", { type: "text", placeholder: "Nama lengkap" });
   nama.value = profil?.nama || window.Clerk.user?.fullName || "";
-  const alamat = el("textarea", { rows: "3", placeholder: "Alamat lengkap" });
+  const alamat = el("textarea", { rows: "3", placeholder: "Alamat lengkap, termasuk patokan" });
   alamat.value = profil?.alamat || "";
   const hp = el("input", { inputmode: "tel", placeholder: "Contoh: 081234567890" });
   hp.value = profil?.no_hp || "";
 
-  const pesan = el("div", { class: "msg" });
+  // Lokasi
+  let posisi = profil && profil.lat != null && profil.lng != null ? { lat: profil.lat, lng: profil.lng } : null;
+  const info = el("div", { class: "small muted", style: "margin-bottom:8px" });
+  function tampilInfo() {
+    info.textContent = posisi
+      ? "Lokasi dipilih: " + posisi.lat.toFixed(6) + ", " + posisi.lng.toFixed(6)
+      : "Belum ada lokasi. Tap peta atau pakai salah satu cara di bawah.";
+  }
+  tampilInfo();
 
+  const wadahPeta = el("div", { class: "peta" });
+  const tombolLokasi = el("button", { class: "btn btn-ghost btn-sm", type: "button" }, "Pakai lokasi saya");
+  const pesanLokasi = el("div", { class: "msg" });
+
+  const tempelLink = el("input", { type: "text", placeholder: "Tempel link Google Maps atau lat,lng" });
+  const ambil = el("button", { class: "btn btn-ghost btn-sm", type: "button" }, "Ambil lokasi");
+  const petunjuk = el("div", { class: "small muted", style: "margin-top:6px" },
+    "Di Google Maps: tekan lokasi, salin link dari address bar browser (yang ada tulisan @ atau ?q=). Link pendek maps.app.goo.gl tidak bisa dibaca, buka dulu lalu salin link panjangnya.");
+
+  let peta = null;
+  setTimeout(() => {
+    const hasil = buatPeta(wadahPeta, posisi, latlng => {
+      posisi = { lat: latlng.lat, lng: latlng.lng };
+      tampilInfo();
+    });
+    peta = hasil;
+  }, 0);
+
+  tombolLokasi.addEventListener("click", () => {
+    pesanLokasi.textContent = "";
+    if (!navigator.geolocation) {
+      pesanLokasi.textContent = "Browser kamu tidak mendukung lokasi.";
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        const ll = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        posisi = ll;
+        tampilInfo();
+        if (peta) peta.pasang(ll);
+      },
+      () => { pesanLokasi.textContent = "Lokasi tidak bisa diambil. Izinkan akses lokasi di browser, atau tap peta."; },
+      { enableHighAccuracy: true, timeout: 15000 }
+    );
+  });
+
+  ambil.addEventListener("click", () => {
+    pesanLokasi.textContent = "";
+    const hasil = ambilKoordinat(tempelLink.value);
+    if (!hasil) {
+      pesanLokasi.textContent = "Koordinat tidak ditemukan di teks itu.";
+      return;
+    }
+    posisi = hasil;
+    tampilInfo();
+    if (peta) peta.pasang(hasil);
+    tempelLink.value = "";
+  });
+
+  const pesan = el("div", { class: "msg" });
   const simpan = el("button", { class: "btn btn-primary btn-block", type: "button" }, "Simpan perubahan");
   simpan.addEventListener("click", async () => {
     pesan.textContent = "";
     simpan.disabled = true;
     try {
       await api("/api/profil", { method: "POST", body: JSON.stringify({
-        nama: nama.value, alamat: alamat.value, no_hp: hp.value,
+        nama: nama.value,
+        alamat: alamat.value,
+        no_hp: hp.value,
+        lat: posisi ? posisi.lat : null,
+        lng: posisi ? posisi.lng : null,
       })});
       const { profil: baru } = await api("/api/profil");
       tampilkanLihat(baru);
-      const info = el("div", { class: "msg", style: "color:#34d399;margin-top:0" }, "Profil berhasil disimpan.");
-      app.prepend(info);
+      app.prepend(el("div", { class: "msg", style: "color:#34d399;margin-top:0" }, "Profil berhasil disimpan."));
     } catch (err) {
       pesan.textContent = err.message;
       simpan.disabled = false;
@@ -115,6 +255,16 @@ function tampilkanEdit(profil, pesanSukses = "") {
     labelBungkus("Nama", nama),
     labelBungkus("Alamat", alamat),
     labelBungkus("No HP", hp),
+    el("div", { style: "font-size:13px;color:var(--muted);margin:4px 0 8px" }, "Lokasi di peta"),
+    info,
+    wadahPeta,
+    tombolLokasi,
+    pesanLokasi,
+    el("div", { style: "margin-top:12px" }),
+    labelBungkus("Atau tempel link Google Maps", tempelLink),
+    ambil,
+    petunjuk,
+    el("div", { style: "height:14px" }),
     pesan,
     simpan
   );
